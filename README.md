@@ -21,8 +21,9 @@
 
 With the same leaves and the same recipe, every cup of tea comes out a little different. Training a model works the same way: each run, with its own seed, is one sample from a distribution of possible outcomes, shaped by the initialization, the data order and the rest of the training randomness. A single cup says little about the tea, and a single run says little about the model. tetera describes those distributions, compares models through them, and helps plan how many runs an experiment needs.
 
-**Status: pre-release (0.1.0.dev0).** Every module is implemented and tested; the documentation
-site, the worked examples and the first release on PyPI are still to come.
+**Status: alpha (0.1.0a1).** Every module is implemented and tested, and the API may still change
+before 0.1.0; the documentation site, the worked examples and the first release on PyPI are still
+to come.
 
 ## 📄 Studies and data
 

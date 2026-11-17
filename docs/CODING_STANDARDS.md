@@ -21,7 +21,7 @@ The audit commands are in section C. A change is ready when all of them pass.
 | Random number generation | [SPEC 7](https://scientific-python.org/specs/spec-0007/): one `rng` keyword, normalized with `numpy.random.default_rng` | review and tests |
 | Supported Python and dependency versions | [SPEC 0](https://scientific-python.org/specs/spec-0000/) | `requires-python`, test matrix |
 | Logging | [Python logging HOWTO](https://docs.python.org/3/howto/logging.html#configuring-logging-for-a-library), "Configuring Logging for a Library" | review and test (`NullHandler`) |
-| Versions and change log | [Semantic Versioning](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), written as flat bullets prefixed by type | review |
+| Versions and change log | [Semantic Versioning](https://semver.org/), with pre-releases spelled as the Python [version specifiers](https://packaging.python.org/en/latest/specifications/version-specifiers/) require (`0.1.0a1`); [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), written as flat bullets prefixed by type | review, `tests/test_package.py` |
 | Before release 1.0 and before a software paper | [pyOpenSci](https://www.pyopensci.org/software-peer-review/) peer-review checklist; author guide of the target journal | manual |
 
 ## B. Project rules

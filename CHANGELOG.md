@@ -6,16 +6,21 @@ versioned, dated entries in reverse-chronological order (SemVer), with changes l
 flat bullets prefixed by type (`Bugfix:`, `Feature:`, …) rather than grouped into
 Added/Changed/Fixed sections. Each release links to its git tag.
 
-Note: the version of the code is the one in [src/tetera/__init__.py](src/tetera/__init__.py), also stated
-in [CITATION.cff](CITATION.cff).
+Note: the version of the code is the one in [src/tetera/__init__.py](src/tetera/__init__.py).
+[CITATION.cff](CITATION.cff) states the latest tagged version; between two tags the code carries the
+next one with a `.dev0` suffix, so only the tagged commit reports a tagged version.
 
 Versioning note: minor releases mark visible feature jumps; patch releases cover bugfixes and
-maintenance updates, including docs polish that does not change behavior.
+maintenance updates, including docs polish that does not change behavior. Pre-releases are written
+as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+## [0.1.0a1](https://github.com/enheragu/tetera-py/releases/tag/v0.1.0a1) - 2026-11-17
+
 First version of the library, which brings together in one package the variance-aware evaluation
-methods of the two studies cited in the README.
+methods of the two studies cited in the README. It is tagged as an alpha so that the studies that
+adopt the library can state the exact code they compute with; the API may still change before 0.1.0.
 
 - Feature: `Metric`, the specification every analysis takes. Its orientation and bounds are always explicit, never inferred from its name, so an error and an accuracy go through the same code.
 - Feature: `describe` and `families`: the summary of the runs of a condition (mean, SD, best run and a fitted quantile such as the P90, with its coverage check), its intervals, and distribution families grouped by shape, to explore which suit the runs or confirm one stated beforehand, and to tell whether N runs can settle the family.

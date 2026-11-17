@@ -1,0 +1,145 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tetera"
+dynamic = ["version"]
+description = "Variance-aware evaluation of machine learning models: describe, compare and plan experiments under training randomness."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Enrique Heredia-Aguado" }]
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "scipy>=1.13",
+]
+keywords = ["machine learning", "reproducibility", "variance", "evaluation", "statistics"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/enheragu/tetera-py"
+Source = "https://github.com/enheragu/tetera-py"
+Issues = "https://github.com/enheragu/tetera-py/issues"
+Changelog = "https://github.com/enheragu/tetera-py/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+yaml = ["pyyaml>=6"]
+tensorboard = ["tensorboard>=2.10"]
+mlflow = ["mlflow-skinny>=2.0"]
+wandb = ["wandb>=0.15"]
+logs = ["tetera[yaml,tensorboard,mlflow,wandb]"]
+
+[dependency-groups]
+test = [
+  "pytest>=8",
+  "pytest-cov>=5",
+  "pyyaml>=6",
+  "hypothesis>=6",
+]
+crosscheck = [
+  "statsmodels>=0.14",
+  "pingouin>=0.5",
+]
+dev = [
+  { include-group = "test" },
+  { include-group = "crosscheck" },
+  "build>=1.2",
+  "mypy>=1.10",
+  "nox>=2025.2.9",
+  "pandas-stubs>=2.0",
+  "pre-commit>=4",
+  "scipy-stubs>=1.14",
+  "ruff>=0.6",
+  "twine>=5",
+]
+
+[tool.hatch.version]
+path = "src/tetera/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tetera"]
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "tests/data",
+  ".hypothesis",
+  "uv.lock",
+  "docs/_static",
+]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests", "src"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--showlocals", "--doctest-modules"]
+xfail_strict = true
+filterwarnings = ["error"]
+log_level = "INFO"
+
+[tool.mypy]
+files = ["src", "tests"]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = [
+  "ARG",  # unused arguments
+  "B",    # flake8-bugbear
+  "C4",   # flake8-comprehensions
+  "D",    # pydocstyle (numpy convention)
+  "EM",   # flake8-errmsg
+  "EXE",  # flake8-executable
+  "G",    # flake8-logging-format
+  "I",    # isort
+  "ICN",  # flake8-import-conventions
+  "LOG",  # flake8-logging
+  "N",    # pep8-naming
+  "NPY",  # NumPy-specific rules
+  "PD",   # pandas-vet
+  "PGH",  # pygrep-hooks
+  "PIE",  # flake8-pie
+  "PL",   # pylint
+  "PT",   # flake8-pytest-style
+  "PTH",  # flake8-use-pathlib
+  "RET",  # flake8-return
+  "RUF",  # Ruff-specific
+  "SIM",  # flake8-simplify
+  "T20",  # flake8-print
+  "UP",   # pyupgrade
+  "YTT",  # flake8-2020
+]
+ignore = [
+  "PLR09",   # too many arguments/branches: statistical signatures are long by nature
+  "PLR2004", # magic values: constants live in defaults.py, tests use literals
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "T20"]
+"noxfile.py" = ["D", "T20"]
+
+[[tool.mypy.overrides]]
+module = ["pingouin", "pingouin.*", "statsmodels", "statsmodels.*"]
+ignore_missing_imports = true

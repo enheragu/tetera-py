@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "tetera: variance-aware evaluation of machine learning models in Python"
+abstract: >-
+  Python library for evaluating machine learning models when each training
+  run is one sample from a distribution of outcomes, shaped by the weight
+  initialization, the data order and the rest of the training randomness. It
+  summarizes the runs of a condition with fitted quantiles and checks of the
+  distribution family; estimates how often conditions trained a few times come
+  out in the wrong order, by Monte Carlo, Bootstrap or exact forms; tests
+  whether an improvement is separated from the seed noise or equivalent within
+  a margin, also over evaluation units with nested seeds; plans the number of
+  runs from power and minimum detectable effects; analyses ablations with
+  analysis of variance, intraclass correlation and the risk of one-pass
+  sequential searches; separates the variance of initialization, data order
+  and test items; compares runs of the same seeds across machines; generates
+  reproducible seed pools and independent random streams; reads per-epoch
+  curves from common training loggers and states the epoch each run is read
+  at; and turns the
+  reporting checklist of variance-aware studies into automated checks and
+  reporting tables in text, Markdown, LaTeX and CSV.
+authors:
+  - family-names: Heredia-Aguado
+    given-names: Enrique
+    orcid: "https://orcid.org/0009-0001-7717-1428"
+    affiliation: "University Institute for Engineering Research, Miguel Hernández University"
+  - family-names: Rujano
+    given-names: Alejandro
+    orcid: "https://orcid.org/0009-0000-7581-2378"
+    affiliation: "National Distance Education University"
+  - family-names: Valiente
+    given-names: David
+    orcid: "https://orcid.org/0000-0002-2245-0542"
+    affiliation: "University Institute for Engineering Research, Miguel Hernández University"
+  - family-names: Gil
+    given-names: Arturo
+    orcid: "https://orcid.org/0000-0001-7811-8955"
+    affiliation: "University Institute for Engineering Research, Miguel Hernández University"
+keywords:
+  - training variance
+  - random seeds
+  - model evaluation
+  - reproducibility
+  - misranking
+  - statistical power
+  - variance components
+  - machine learning
+version: 0.1.0.dev0
+license: MIT
+repository-code: "https://github.com/enheragu/tetera-py"

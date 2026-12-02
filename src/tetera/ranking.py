@@ -13,6 +13,10 @@ Both compare each simulated order with a reference order, by default the order t
 statistic gives over all the runs. A strict reversal and a tie are counted apart. With few runs the fitted family is the only estimate, and a disagreement between both
 estimators with many runs is a warning about the fit [1]_ [2]_.
 
+Orders can also be compared directly: the orders that two metrics give (:func:`rank_agreement`),
+the orders of two disjoint halves of the runs (:func:`split_half_agreement`), or many orders at
+once, such as those of a resampling study (:func:`rank_correlations`).
+
 References
 ----------
 .. [1] Heredia-Aguado, E. et al. The Impact of Performance Variability on Neural Network
@@ -22,6 +26,7 @@ References
    publication (2026).
 """
 
+import itertools
 import logging
 import math
 import warnings
@@ -51,15 +56,18 @@ __all__ = [
     "RankChanges",
     "RankingStability",
     "SingleRunRankChanges",
+    "SplitHalfAgreement",
     "WinMatrix",
     "misranking_exact",
     "misranking_probability",
     "misranking_uncertainty",
     "rank_agreement",
     "rank_changes",
+    "rank_correlations",
     "rank_scores",
     "ranking_stability",
     "single_run_rank_changes",
+    "split_half_agreement",
     "win_matrix",
 ]
 
@@ -1284,6 +1292,212 @@ def rank_agreement(
     result = stats.kendalltau(ranks_a, ranks_b)
     pairs = tuple((labels[i], labels[j]) for i, j in _discordant_pairs(ranks_a, ranks_b))
     return RankAgreement(float(result.statistic), float(result.pvalue), int(ranks_a.size), pairs)
+
+
+@dataclass(frozen=True)
+class SplitHalfAgreement:
+    """Agreement on the scores of the units between two disjoint halves of the runs.
+
+    Attributes
+    ----------
+    correlations : tuple of float
+        Rank correlation between the two halves, one per split; NaN where a half gives every
+        unit the same score.
+    mean, low, high : float
+        Mean, lowest and highest correlation over the splits that have one; NaN if none has.
+    k : int
+        Runs in the first half of each split; the second half has the rest.
+    n_runs : int
+        Runs of each unit.
+    n_units : int
+        Units scored, conditions or test items.
+    method : {"kendall", "spearman"}
+        The rank correlation.
+    """
+
+    correlations: tuple[float, ...]
+    mean: float
+    low: float
+    high: float
+    k: int
+    n_runs: int
+    n_units: int
+    method: Literal["kendall", "spearman"]
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the fields as plain, JSON- and YAML-serializable values."""
+        data = asdict(self)
+        data["correlations"] = list(self.correlations)
+        return plain_dict(data)
+
+
+def rank_correlations(
+    x: ArrayLike, y: ArrayLike, *, method: Literal["kendall", "spearman"] = "kendall"
+) -> NDArray[np.float64]:
+    """Return the rank correlation of each row of ``x`` with the same row of ``y``.
+
+    It serves the many orders of a resampling study at once, such as the order of the conditions
+    in each of thousands of Bootstrap resamples against their order by another measure.
+    Kendall's tau-b counts the pairs ordered alike, with ties as in :func:`scipy.stats.kendalltau`;
+    Spearman's correlation is that of the ranks, with average ranks for ties, as in
+    :func:`scipy.stats.spearmanr`. Kendall's tau compares every pair of columns, so it suits orders
+    of a few dozen units; Spearman's correlation suits many.
+
+    Parameters
+    ----------
+    x, y : array_like
+        Two matrices of the same shape, one order per row, or two vectors for a single one.
+    method : {"kendall", "spearman"}, default "kendall"
+        The rank correlation.
+
+    Returns
+    -------
+    numpy.ndarray
+        One correlation per row: NaN where a row of either matrix is constant or holds a NaN.
+
+    Raises
+    ------
+    ValueError
+        If the shapes differ, the rows have fewer than two values, or ``method`` is unknown.
+
+    Examples
+    --------
+    >>> rank_correlations([[1, 2, 3, 4], [1, 2, 3, 4]], [[1, 2, 3, 4], [4, 3, 2, 1]]).tolist()
+    [1.0, -1.0]
+    """
+    a = np.asarray(x, dtype=np.float64)
+    b = np.asarray(y, dtype=np.float64)
+    a, b = (a[None, :], b[None, :]) if a.ndim == 1 and b.ndim == 1 else (a, b)
+    if a.shape != b.shape or a.ndim != 2 or a.shape[1] < 2:
+        msg = f"x and y need the same shape, with at least 2 values per row, got {a.shape} and {b.shape}"
+        raise ValueError(msg)
+    methods: tuple[str, ...] = ("kendall", "spearman")
+    if method not in methods:
+        msg = f"method must be one of {methods}, got {method!r}"
+        raise ValueError(msg)
+    if method == "spearman":
+        ranks_a = stats.rankdata(a, axis=1)
+        ranks_b = stats.rankdata(b, axis=1)
+        ranks_a -= ranks_a.mean(axis=1, keepdims=True)
+        ranks_b -= ranks_b.mean(axis=1, keepdims=True)
+        spread = np.sqrt((ranks_a * ranks_a).sum(axis=1) * (ranks_b * ranks_b).sum(axis=1))
+        products = (ranks_a * ranks_b).sum(axis=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            spearman: NDArray[np.float64] = np.where(spread > 0, products / spread, np.nan)
+        return spearman
+    first, second = np.triu_indices(a.shape[1], 1)
+    tau = np.empty(a.shape[0])
+    block = max(1, defaults.CHUNK_DRAWS // first.size)
+    for start in range(0, a.shape[0], block):
+        rows = slice(start, start + block)
+        sign_a = np.sign(a[rows][:, first] - a[rows][:, second])
+        sign_b = np.sign(b[rows][:, first] - b[rows][:, second])
+        pairs = np.sqrt((sign_a != 0).sum(axis=1) * (sign_b != 0).sum(axis=1))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            concordance = (sign_a * sign_b).sum(axis=1) / np.where(pairs > 0, pairs, 1)
+        tau[rows] = np.where(pairs > 0, concordance, np.nan)
+    return tau
+
+
+def split_half_agreement(
+    runs: Mapping[str, ArrayLike] | ArrayLike,
+    *,
+    k: int | None = None,
+    method: Literal["kendall", "spearman"] = "kendall",
+) -> SplitHalfAgreement:
+    """Return how well two disjoint halves of the runs agree on the scores of the units.
+
+    Each unit, a condition or a test item, has one value per run, and run ``i`` of every unit
+    belongs with the others: the ``i``-th replication, or the same seed. For every split of the
+    runs into ``k`` and the rest, each half scores the units by their mean over its runs, and the
+    two scorings are rank-correlated. With few runs every split is used: 10 for 5 runs split
+    2 + 3. A high agreement says that the runs already settle the order of the units; a low one,
+    that another set of runs could order them otherwise. Kendall's tau suits the order of a few
+    conditions, Spearman's correlation the scores of many test items.
+
+    Parameters
+    ----------
+    runs : mapping of str to array_like, or array_like
+        The runs of each condition by name, all with the same number of runs, or a (runs, units)
+        matrix, such as per-item results by seed.
+    k : int, optional
+        Runs in one half, ``n_runs // 2`` by default. When the halves are equal, each split is
+        counted once.
+    method : {"kendall", "spearman"}, default "kendall"
+        The rank correlation, as in :func:`rank_correlations`.
+
+    Returns
+    -------
+    SplitHalfAgreement
+
+    Raises
+    ------
+    ValueError
+        If there are fewer than two runs or two units, a run is missing or not finite, or ``k``
+        leaves a half empty.
+
+    Examples
+    --------
+    >>> runs = {"a": [0.70, 0.72, 0.71, 0.73, 0.69], "b": [0.74, 0.75, 0.73, 0.76, 0.74],
+    ...         "c": [0.60, 0.63, 0.61, 0.62, 0.64]}
+    >>> result = split_half_agreement(runs)
+    >>> result.n_runs, len(result.correlations), result.mean
+    (5, 10, 1.0)
+    """
+    if isinstance(runs, Mapping):
+        columns = [np.asarray(runs[name], dtype=np.float64) for name in runs]
+        if len({column.shape for column in columns}) > 1:
+            msg = "every condition needs the same number of runs"
+            raise ValueError(msg)
+        matrix = np.column_stack(columns) if columns else np.empty((0, 0))
+    else:
+        matrix = np.asarray(runs, dtype=np.float64)
+    if matrix.ndim != 2 or matrix.shape[0] < 2 or matrix.shape[1] < 2:
+        msg = f"runs needs at least 2 runs of at least 2 units, got shape {matrix.shape}"
+        raise ValueError(msg)
+    if not np.all(np.isfinite(matrix)):
+        msg = "every unit needs every run, finite"
+        raise ValueError(msg)
+    n_runs = matrix.shape[0]
+    half = n_runs // 2 if k is None else k
+    if isinstance(half, bool) or not 1 <= half <= n_runs - 1:
+        msg = f"k must be between 1 and n_runs - 1 = {n_runs - 1}, got {k!r}"
+        raise ValueError(msg)
+    splits = [
+        first
+        for first in itertools.combinations(range(n_runs), half)
+        if 2 * half != n_runs or 0 in first
+    ]
+    rest = [[run for run in range(n_runs) if run not in first] for first in splits]
+    first_means = np.vstack([matrix[list(first)].mean(axis=0) for first in splits])
+    second_means = np.vstack([matrix[others].mean(axis=0) for others in rest])
+    correlations = rank_correlations(first_means, second_means, method=method)
+    valid = correlations[np.isfinite(correlations)]
+    mean, low, high = (
+        (float(np.mean(valid)), float(np.min(valid)), float(np.max(valid)))
+        if valid.size
+        else (math.nan, math.nan, math.nan)
+    )
+    logger.info(
+        "split-half agreement of %d units over %d runs: %d splits of %d + %d, mean %s %.3f",
+        matrix.shape[1],
+        n_runs,
+        len(splits),
+        half,
+        n_runs - half,
+        method,
+        mean,
+    )
+    return SplitHalfAgreement(
+        correlations=tuple(float(value) for value in correlations),
+        mean=mean,
+        low=low,
+        high=high,
+        k=half,
+        n_runs=n_runs,
+        n_units=matrix.shape[1],
+        method=method,
+    )
 
 
 def win_matrix(runs_by_seed: Mapping[str, ArrayLike], metric: Metric) -> WinMatrix:

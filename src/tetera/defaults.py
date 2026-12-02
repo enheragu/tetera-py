@@ -97,3 +97,13 @@ N_RESAMPLES_FIT_TEST = 999
 
 N_JITTER_FIT_TEST = 25
 """Draws of the tie-breaking noise of a goodness-of-fit test, each of which runs the whole test."""
+
+BLOCK_ACF_THRESHOLD = 0.1
+"""Autocorrelation below which items of a sequence count as independent, for the block length; a
+convention, not an optimal choice."""
+
+BLOCK_MAX_FRACTION = 0.25
+"""Largest block of a block Bootstrap, as a fraction of its sequence."""
+
+N_RESAMPLES_ITEM_SUBSETS = 2_000
+"""Smaller test sets drawn per size when simulating how a test-set size orders two conditions."""

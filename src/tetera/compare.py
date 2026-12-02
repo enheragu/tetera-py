@@ -45,6 +45,7 @@ from scipy import special, stats
 from tetera import defaults
 from tetera._serialize import plain_dict
 from tetera._validation import (
+    as_resamples,
     as_runs,
     as_unit_matrix,
     check_alpha,
@@ -420,6 +421,10 @@ class PairedItems:
         Exact McNemar p-value when both scores are binary (one run per item), otherwise ``None``.
     discordant : tuple of int or None
         Items right only in ``a`` and right only in ``b`` when binary, otherwise ``None``.
+    ci : tuple of float or None
+        Percentile interval of the statistic over the item resamples given, ``None`` without them.
+    level : float or None
+        Level of ``ci``, ``1 - alpha``.
     """
 
     n_items: int
@@ -427,12 +432,15 @@ class PairedItems:
     sign_flip: SignFlip
     mcnemar_p: float | None
     discordant: tuple[int, int] | None
+    ci: tuple[float, float] | None = None
+    level: float | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Return the fields as plain, JSON- and YAML-serializable values."""
         data = asdict(self)
         data["sign_flip"] = self.sign_flip.to_dict()
         data["discordant"] = None if self.discordant is None else list(self.discordant)
+        data["ci"] = None if self.ci is None else list(self.ci)
         return plain_dict(data)
 
 
@@ -960,9 +968,15 @@ def paired_items(
     *,
     strata: ArrayLike | None = None,
     n_resamples: int = defaults.N_RESAMPLES,
+    resamples: ArrayLike | None = None,
+    alpha: float = defaults.ALPHA,
     rng: RNG = None,
 ) -> PairedItems:
     """Compare two conditions evaluated on the same test items.
+
+    The sign-flip and McNemar tests take the items as independent. Items that come in sequences,
+    such as the frames of a video, are not: pass resamples that keep their dependence
+    (:func:`tetera.components.block_resamples`) and read the interval of the statistic over them.
 
     Parameters
     ----------
@@ -974,6 +988,12 @@ def paired_items(
         means, and each item keeps its stratum when its sign is flipped.
     n_resamples : int, default 40000
         Sampled sign patterns when there are more than 16 items.
+    resamples : array_like, optional
+        Resamples of the items, as positions, one resample per row, such as those of
+        :func:`tetera.components.block_resamples`. The statistic is computed on each, and its
+        percentiles give ``ci``.
+    alpha : float, default 0.05
+        One minus the level of ``ci``.
     rng : numpy.random.Generator, int or None, default None
         Generator or seed of the sampled patterns (SPEC 7).
 
@@ -1021,7 +1041,13 @@ def paired_items(
             a.size,
             n_strata,
         )
-    return PairedItems(int(a.size), statistic, flip, mcnemar_p, discordant)
+    ci = level = None
+    if resamples is not None:
+        check_alpha(alpha)
+        resampled = _stratified_means(d, labels, as_resamples(resamples, a.size))
+        low, high = np.percentile(resampled, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+        ci, level = (float(low), float(high)), 1.0 - alpha
+    return PairedItems(int(a.size), statistic, flip, mcnemar_p, discordant, ci, level)
 
 
 def chance_bound(n_items: int, n_classes: int, *, q: float = defaults.CHANCE_QUANTILE) -> float:
@@ -1161,6 +1187,30 @@ def _stratified_mean(d: NDArray[np.float64], labels: NDArray[np.generic] | None)
     if labels is None:
         return float(d.mean())
     return float(np.mean([d[labels == label].mean() for label in np.unique(labels)]))
+
+
+def _stratified_means(
+    d: NDArray[np.float64], labels: NDArray[np.generic] | None, positions: NDArray[np.intp]
+) -> NDArray[np.float64]:
+    """Return the statistic of :func:`_stratified_mean` on each resample of the items.
+
+    A stratum that a resample leaves out does not count in its mean of stratum means.
+    """
+    values = d[positions]
+    if labels is None:
+        result: NDArray[np.float64] = values.mean(axis=1)
+        return result
+    drawn = labels[positions]
+    sums, counts = [], []
+    for label in np.unique(labels):
+        member = drawn == label
+        sums.append(np.where(member, values, 0.0).sum(axis=1))
+        counts.append(member.sum(axis=1))
+    total, present = np.column_stack(sums), np.column_stack(counts)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        means = total / present
+    stratified: NDArray[np.float64] = np.nanmean(np.where(present > 0, means, np.nan), axis=1)
+    return stratified
 
 
 def _sign_flip(

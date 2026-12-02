@@ -8,7 +8,9 @@ The spread of the runs has several sources, and each answers a different questio
   layout, such as seeds by machines (:func:`two_way_components`).
 - **Training seed against test items.** The test set is a sample of items, and its sampling
   error can be compared with the seed spread (:func:`item_sampling_error`, :func:`seed_vs_test`);
-  the seed variance is often concentrated on a few items (:func:`item_concentration`).
+  the seed variance is often concentrated on a few items (:func:`item_concentration`). Items that
+  come in sequences, such as the frames of a video, are resampled in blocks
+  (:func:`block_length`, :func:`block_resamples`).
 - **The spread itself.** Whether the standard deviation differs between conditions
   (:func:`log_sd_anova`, :func:`log_sd_ratio`).
 
@@ -25,6 +27,7 @@ import logging
 import math
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from numbers import Integral
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -32,7 +35,14 @@ from scipy import stats
 
 from tetera import defaults
 from tetera._serialize import plain_dict
-from tetera._validation import as_runs, as_unit_matrix, check_alpha, check_resamples, has_spread
+from tetera._validation import (
+    as_resamples,
+    as_runs,
+    as_unit_matrix,
+    check_alpha,
+    check_resamples,
+    has_spread,
+)
 from tetera.ablation import AnovaTable, main_effects_anova
 from tetera.compare import TSummary, _missing_labels, t_summary
 
@@ -47,6 +57,8 @@ __all__ = [
     "SeedVsTest",
     "Slicing",
     "VarianceComponents",
+    "block_length",
+    "block_resamples",
     "factorial_screening",
     "item_concentration",
     "item_sampling_error",
@@ -542,6 +554,7 @@ def item_sampling_error(
     *,
     method: str = "analytical",
     n_resamples: int = defaults.N_RESAMPLES_COMPONENTS,
+    resamples: ArrayLike | None = None,
     rng: RNG = None,
 ) -> float:
     """Return the sampling error of the aggregate metric due to the choice of test items.
@@ -553,6 +566,9 @@ def item_sampling_error(
     Bootstrap of those items reproduces; it is below the usual standard error of a mean by the
     factor ``sqrt((n_items - 1) / n_items)``, which matters with a handful of items.
 
+    Both assume independent items. Items that come in sequences, such as the frames of a video,
+    need resamples that keep their dependence (:func:`block_resamples`), passed as ``resamples``.
+
     Parameters
     ----------
     per_item : array_like
@@ -561,6 +577,10 @@ def item_sampling_error(
         Closed form or resampling of the items.
     n_resamples : int, default 20000
         Bootstrap resamples.
+    resamples : array_like, optional
+        Resamples of the items given by the caller, as positions, one resample per row, such as
+        those of :func:`block_resamples`. They replace the independent Bootstrap, and need
+        ``method="bootstrap"``.
     rng : numpy.random.Generator, int or None, default None
         Generator or seed of the Bootstrap (SPEC 7).
 
@@ -573,6 +593,12 @@ def item_sampling_error(
         msg = "per_item must be complete, with at least 2 items"
         raise ValueError(msg)
     profile = matrix.mean(axis=0)
+    if resamples is not None:
+        if method != "bootstrap":
+            msg = f"resamples need method='bootstrap', got {method!r}"
+            raise ValueError(msg)
+        positions = as_resamples(resamples, profile.size)
+        return float(profile[positions].mean(axis=1).std(ddof=1))
     if method == "analytical":
         return float(np.sqrt(np.var(profile) / profile.size))
     if method != "bootstrap":
@@ -589,6 +615,174 @@ def item_sampling_error(
         drawn = profile[generator.integers(0, profile.size, (size, profile.size))]
         means[start : start + size] = drawn.mean(axis=1)
     return float(means.std(ddof=1))
+
+
+def block_length(
+    series: ArrayLike,
+    *,
+    threshold: float = defaults.BLOCK_ACF_THRESHOLD,
+    max_fraction: float = defaults.BLOCK_MAX_FRACTION,
+) -> int:
+    """Return a block length for test items that come in a sequence, from their autocorrelation.
+
+    Consecutive items of a sequence, such as the frames of a video, are not independent, and a
+    Bootstrap that draws them one by one understates the sampling error. Drawn in blocks of
+    consecutive items (:func:`block_resamples`), they keep their dependence when the blocks are
+    longer than it lasts. The length returned is the first lag at which the autocorrelation,
+    averaged over the series given, falls below ``threshold``, and at most ``max_fraction`` of
+    the sequence. It is a convention, not an optimal choice: read the result again with half and
+    twice the length, and report how much it moves.
+
+    Parameters
+    ----------
+    series : array_like
+        The per-item values of one sequence, in order, or several series of the same length, one
+        per row, such as the score of each frame of a video under several conditions.
+    threshold : float, default 0.1
+        Autocorrelation below which items count as independent.
+    max_fraction : float, default 0.25
+        Longest block, as a fraction of the sequence.
+
+    Returns
+    -------
+    int
+        The block length, at least 1. Series without variation give the longest block.
+
+    Raises
+    ------
+    ValueError
+        If ``series`` is empty, has more than two dimensions or values that are not finite, or the
+        settings are outside ``0 < threshold < 1`` and ``0 < max_fraction <= 1``.
+
+    Examples
+    --------
+    >>> frames = np.repeat([0.2, 0.3, 0.8, 0.7, 0.1, 0.6], 4)  # each value held for four frames
+    >>> block_length(frames)
+    4
+    """
+    array = np.asarray(series, dtype=np.float64)
+    array = array[None, :] if array.ndim == 1 else array
+    if array.ndim != 2 or array.size == 0:
+        msg = (
+            f"series must be one sequence or a (series, items) matrix, got shape {np.shape(series)}"
+        )
+        raise ValueError(msg)
+    if not np.all(np.isfinite(array)):
+        msg = "series must be finite"
+        raise ValueError(msg)
+    if not 0.0 < threshold < 1.0 or not 0.0 < max_fraction <= 1.0:
+        msg = (
+            f"need 0 < threshold < 1 and 0 < max_fraction <= 1, got {threshold} and {max_fraction}"
+        )
+        raise ValueError(msg)
+    n_items = array.shape[1]
+    if n_items < 2:
+        return 1
+    max_lag = max(1, int(n_items * max_fraction))
+    rows = []
+    for values in array:
+        centred = values - values.mean()
+        energy = float(np.dot(centred, centred))
+        if energy > 0.0:
+            lags = range(1, max_lag + 1)
+            rows.append([np.dot(centred[:-lag], centred[lag:]) / energy for lag in lags])
+    if not rows:
+        return max_lag
+    below = np.flatnonzero(np.vstack(rows).mean(axis=0) < threshold)
+    return int(below[0] + 1) if below.size else max_lag
+
+
+def block_resamples(
+    groups: ArrayLike,
+    block_length: int | Mapping[Hashable, int],
+    *,
+    n_resamples: int = defaults.N_RESAMPLES_COMPONENTS,
+    rng: RNG = None,
+) -> NDArray[np.intp]:
+    """Return Bootstrap resamples of test items that come in sequences, drawn by moving blocks.
+
+    Within each group, such as the frames of one video, a resample joins blocks of
+    ``block_length`` consecutive items with uniform starts and cuts them to the size of the group
+    [1]_: every group keeps its size, and no block crosses two groups. A block length of 1 is the
+    usual Bootstrap within each group. The resamples go to :func:`item_sampling_error` or
+    :func:`tetera.compare.paired_items`, or index any per-item values of the caller.
+
+    Parameters
+    ----------
+    groups : array_like
+        The group of each item, in the order of the items; within a group, the items are taken in
+        that order as its sequence.
+    block_length : int or mapping
+        Length of the blocks, the same for every group or by group label, as from
+        :func:`block_length`. A block longer than its group takes the whole group.
+    n_resamples : int, default 20000
+        Resamples.
+    rng : numpy.random.Generator, int or None, default None
+        Generator or seed of the block starts (SPEC 7). The groups draw in the order in which
+        they first appear.
+
+    Returns
+    -------
+    numpy.ndarray
+        A (n_resamples, n_items) matrix of positions into the items, group after group:
+        ``values[positions]`` holds one resample of ``values`` per row.
+
+    Raises
+    ------
+    ValueError
+        If a group label is missing, a block length is below 1 or missing for a group, or
+        ``n_resamples`` is below 1.
+
+    References
+    ----------
+    .. [1] Kunsch, H. R. (1989). The jackknife and the bootstrap for general stationary
+       observations. The Annals of Statistics, 17(3), 1217-1241.
+
+    Examples
+    --------
+    >>> videos = ["a"] * 4 + ["b"] * 3
+    >>> block_resamples(videos, 2, n_resamples=3, rng=0).shape
+    (3, 7)
+    """
+    labels = np.asarray(groups)
+    if labels.ndim != 1 or labels.size == 0 or _missing_labels(labels):
+        msg = "groups needs one label for every item"
+        raise ValueError(msg)
+    check_resamples(n_resamples, minimum=1)
+    generator = np.random.default_rng(rng)
+    resampled = []
+    for label in dict.fromkeys(labels.tolist()):
+        positions = np.flatnonzero(labels == label)
+        length = _group_block_length(block_length, label)
+        length = min(length, positions.size)
+        n_blocks = -(-positions.size // length)
+        starts = generator.integers(0, positions.size - length + 1, size=(n_resamples, n_blocks))
+        offsets = starts[:, :, None] + np.arange(length)[None, None, :]
+        resampled.append(
+            positions[offsets.reshape(n_resamples, n_blocks * length)[:, : positions.size]]
+        )
+    logger.debug(
+        "block resamples of %d items in %d groups: %d resamples",
+        labels.size,
+        len(resampled),
+        n_resamples,
+    )
+    return np.concatenate(resampled, axis=1)
+
+
+def _group_block_length(block_length: int | Mapping[Hashable, int], label: Hashable) -> int:
+    """Return the block length of one group, checked."""
+    if isinstance(block_length, Mapping):
+        if label not in block_length:
+            msg = f"block_length has no length for group {label!r}"
+            raise ValueError(msg)
+        value: object = block_length[label]
+    else:
+        value = block_length
+    if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
+        msg = f"a block length must be an integer of at least 1, got {value!r} for group {label!r}"
+        raise ValueError(msg)
+    return int(value)
 
 
 def seed_vs_test(

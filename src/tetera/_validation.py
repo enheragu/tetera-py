@@ -195,3 +195,41 @@ def check_ddof(ddof: int, n_runs: int) -> None:
     if ddof < 0 or ddof >= n_runs:
         msg = f"ddof must be between 0 and the smallest number of runs ({n_runs}), got {ddof}"
         raise ValueError(msg)
+
+
+def as_resamples(
+    resamples: ArrayLike, n_items: int, *, name: str = "resamples"
+) -> NDArray[np.intp]:
+    """Return resamples of items as a (resamples, size) matrix of positions into the items.
+
+    Parameters
+    ----------
+    resamples : array_like
+        One resample per row, as integer positions of the items it takes.
+    n_items : int
+        Number of items the positions refer to.
+    name : str, default "resamples"
+        Name of the argument, used in error messages.
+
+    Returns
+    -------
+    numpy.ndarray
+        The positions, as ``intp``.
+
+    Raises
+    ------
+    ValueError
+        If ``resamples`` is not a matrix of at least two rows, holds values that are not integers,
+        or holds positions outside the items.
+    """
+    array = np.asarray(resamples)
+    if array.ndim != 2 or array.shape[0] < 2 or array.shape[1] < 1:
+        msg = f"{name} must be a (resamples, size) matrix with at least 2 resamples, got shape {array.shape}"
+        raise ValueError(msg)
+    if not np.issubdtype(array.dtype, np.integer):
+        msg = f"{name} must hold integer positions of the items, got dtype {array.dtype}"
+        raise ValueError(msg)
+    if array.min() < 0 or array.max() >= n_items:
+        msg = f"{name} holds positions outside the {n_items} items"
+        raise ValueError(msg)
+    return array.astype(np.intp, copy=False)

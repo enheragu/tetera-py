@@ -11,7 +11,8 @@ Three kinds of question:
   :func:`prob_at_least_one`, :func:`expected_best_of_n`).
 - **Precision of an estimate.** How the sampling error of a statistic falls with the number of
   runs, analytically or by simulation, and how any estimate behaves on subsamples of the runs
-  (:func:`sampling_error`, :func:`subsample_study`).
+  (:func:`sampling_error`, :func:`subsample_study`); and how large a test set has to be for the
+  order of two conditions to hold (:func:`item_subset_misranking`).
 
 Where the same question has an analytical answer and a simulated one, ``method=`` chooses, and the
 result records which was used.
@@ -42,6 +43,7 @@ from tetera import defaults
 from tetera import families as fam
 from tetera._serialize import plain_dict
 from tetera._validation import as_level, as_runs, check_alpha, check_ddof, check_resamples
+from tetera.compare import _missing_labels
 from tetera.families import Family
 from tetera.metric import Metric
 
@@ -49,6 +51,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "FactorialEffects",
+    "ItemSubsetMisranking",
     "RunsForDifference",
     "RunsToTarget",
     "SamplingError",
@@ -60,6 +63,7 @@ __all__ = [
     "exceedance_probability",
     "expected_best_of_n",
     "factorial_mde",
+    "item_subset_misranking",
     "min_detectable_difference",
     "min_detectable_effect",
     "min_detectable_eta2",
@@ -1447,3 +1451,218 @@ def _noncentral_f_sf(x: float, df_effect: int, df_resid: int, noncentrality: flo
     """
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         return float(stats.ncf.sf(x, df_effect, df_resid, noncentrality))
+
+
+@dataclass(frozen=True)
+class ItemSubsetMisranking:
+    """How often a smaller test set orders two conditions the other way from the full test set.
+
+    Attributes
+    ----------
+    conditions : tuple of str
+        The conditions, in the order given.
+    sizes : tuple of int
+        Sizes of the smaller test sets.
+    p_switch : numpy.ndarray
+        ``p_switch[s, i, j]`` is the probability that a test set of ``sizes[s]`` items puts the
+        conditions ``i`` and ``j`` in the other order from the full test set. It is symmetric in
+        ``i`` and ``j``, and NaN on the diagonal and for pairs tied on the full test set.
+    p_tie : numpy.ndarray
+        The same for a tie on the smaller test set, within the tie tolerance.
+    full_means : tuple of float
+        Mean score of each condition over the full test set.
+    n_items : int
+        Items of the full test set.
+    replace : bool
+        Whether the items of a smaller test set were drawn with replacement.
+    n_resamples : int
+        Smaller test sets drawn per size.
+    """
+
+    conditions: tuple[str, ...]
+    sizes: tuple[int, ...]
+    p_switch: NDArray[np.float64]
+    p_tie: NDArray[np.float64]
+    full_means: tuple[float, ...]
+    n_items: int
+    replace: bool
+    n_resamples: int
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the fields as plain, JSON- and YAML-serializable values."""
+        return plain_dict(asdict(self))
+
+
+def item_subset_misranking(
+    per_item: Mapping[str, ArrayLike],
+    sizes: int | Sequence[int],
+    *,
+    groups: ArrayLike | None = None,
+    replace: bool = True,
+    tie_tolerance: float = defaults.TIE_TOLERANCE,
+    n_resamples: int = defaults.N_RESAMPLES_ITEM_SUBSETS,
+    rng: RNG = None,
+) -> ItemSubsetMisranking:
+    """Estimate how often a smaller test set would order two conditions the other way.
+
+    The full test set orders the conditions by their mean score over its items. A test set of
+    fewer items, drawn like them, gives another order now and then; how often, for each pair and
+    each size, says how large a test set has to be for its order to hold. The full test set
+    stands for the source of the items, so this measures the sampling of the items alone, not the
+    randomness of training, which :func:`tetera.ranking.misranking_probability` covers.
+
+    The items of each smaller test set are shared out among their groups, such as the videos
+    their frames come from, in proportion to the size of each group (largest remainders). Within
+    a group they are drawn with replacement, as a new test set from the same source would be.
+    ``replace=False`` draws them from the items at hand without replacement instead, which
+    narrows the spread as the size approaches the full test set.
+
+    Parameters
+    ----------
+    per_item : mapping of str to array_like
+        One score per item for each condition, the same items in the same order, such as whether
+        each frame was detected or its precision.
+    sizes : int or sequence of int
+        Sizes of the smaller test sets. Each size draws from the generator in turn.
+    groups : array_like, optional
+        The group of each item. Without groups, the items are drawn from all of them alike.
+    replace : bool, default True
+        Draw the items of a group with replacement.
+    tie_tolerance : float, default 1e-9
+        Mean scores closer than this, in the units of the scores, are tied.
+    n_resamples : int, default 2000
+        Smaller test sets drawn per size.
+    rng : numpy.random.Generator, int or None, default None
+        Generator or seed of the draws (SPEC 7). The groups draw in the order in which they
+        first appear.
+
+    Returns
+    -------
+    ItemSubsetMisranking
+
+    Raises
+    ------
+    ValueError
+        If there are fewer than two conditions, they do not share their items, a size is below 1
+        or above the full test set without replacement, or a group label is missing.
+
+    Examples
+    --------
+    >>> detected = {"a": [1, 1, 0, 1, 0, 1, 1, 0], "b": [1, 0, 1, 1, 1, 0, 0, 0]}
+    >>> result = item_subset_misranking(detected, [2, 8, 64], rng=0)
+    >>> result.p_switch[:, 0, 1].round(2).tolist()
+    [0.25, 0.22, 0.08]
+    """
+    names = list(per_item)
+    if len(names) < 2:
+        msg = f"per_item needs at least two conditions, got {len(names)}"
+        raise ValueError(msg)
+    columns = [as_runs(per_item[name], name=f"per_item[{name!r}]") for name in names]
+    n_items = columns[0].size
+    if any(column.size != n_items for column in columns):
+        msg = "every condition of per_item needs a score for the same items"
+        raise ValueError(msg)
+    values = np.column_stack(columns)
+    size_list: list[int] = []
+    for size in np.atleast_1d(np.asarray(sizes, dtype=object)).tolist():
+        if isinstance(size, bool) or not isinstance(size, numbers.Integral) or int(size) < 1:
+            msg = f"every size must be an integer of at least 1, got {size!r}"
+            raise ValueError(msg)
+        if not replace and int(size) > n_items:
+            msg = f"without replacement a size cannot exceed the {n_items} items, got {size}"
+            raise ValueError(msg)
+        size_list.append(int(size))
+    if tie_tolerance < 0 or math.isnan(tie_tolerance):
+        msg = f"tie_tolerance must be zero or positive, got {tie_tolerance}"
+        raise ValueError(msg)
+    check_resamples(n_resamples, minimum=1)
+    group_positions = _group_positions(groups, n_items)
+    generator = np.random.default_rng(rng)
+    full = values.mean(axis=0)
+    n_conditions = len(names)
+    p_switch = np.full((len(size_list), n_conditions, n_conditions), np.nan)
+    p_tie = np.full_like(p_switch, np.nan)
+    for s, size in enumerate(size_list):
+        subsets = _item_subsets(group_positions, int(size), n_resamples, generator, replace=replace)
+        means = np.column_stack([values[subsets, j].mean(axis=1) for j in range(n_conditions)])
+        for i in range(n_conditions):
+            for j in range(n_conditions):
+                gap = full[i] - full[j]
+                if i == j or abs(gap) <= tie_tolerance:
+                    continue
+                kept = (means[:, i] - means[:, j]) * np.sign(gap)
+                p_switch[s, i, j] = np.mean(kept < -tie_tolerance)
+                p_tie[s, i, j] = np.mean(np.abs(kept) <= tie_tolerance)
+    logger.info(
+        "smaller test sets of %s items out of %d, in %d groups, %d per size, %s replacement",
+        [int(size) for size in size_list],
+        n_items,
+        len(group_positions),
+        n_resamples,
+        "with" if replace else "without",
+    )
+    return ItemSubsetMisranking(
+        conditions=tuple(names),
+        sizes=tuple(int(size) for size in size_list),
+        p_switch=p_switch,
+        p_tie=p_tie,
+        full_means=tuple(float(mean) for mean in full),
+        n_items=n_items,
+        replace=replace,
+        n_resamples=int(n_resamples),
+    )
+
+
+def _group_positions(groups: ArrayLike | None, n_items: int) -> list[NDArray[np.intp]]:
+    """Return the positions of the items of each group, in the order the groups first appear."""
+    if groups is None:
+        return [np.arange(n_items)]
+    labels = np.asarray(groups)
+    if labels.shape != (n_items,) or _missing_labels(labels):
+        msg = f"groups needs one label for each of the {n_items} items"
+        raise ValueError(msg)
+    return [np.flatnonzero(labels == label) for label in dict.fromkeys(labels.tolist())]
+
+
+def _item_subsets(
+    groups: list[NDArray[np.intp]],
+    size: int,
+    n_draws: int,
+    generator: np.random.Generator,
+    *,
+    replace: bool,
+) -> NDArray[np.intp]:
+    """Return ``n_draws`` test sets of ``size`` items shared out among the groups, as positions."""
+    allocation = _proportional_allocation([g.size for g in groups], size, cap=not replace)
+    drawn = []
+    for positions, count in zip(groups, allocation, strict=True):
+        if count == 0:
+            continue
+        if replace:
+            drawn.append(positions[generator.integers(0, positions.size, size=(n_draws, count))])
+        else:
+            keys = generator.random((n_draws, positions.size))
+            drawn.append(positions[np.argpartition(keys, count - 1, axis=1)[:, :count]])
+    return np.concatenate(drawn, axis=1)
+
+
+def _proportional_allocation(group_sizes: list[int], size: int, *, cap: bool) -> list[int]:
+    """Share ``size`` draws out among groups in proportion to their sizes, by largest remainders.
+
+    With ``cap`` no group receives more draws than it has items, as drawing without replacement
+    needs.
+    """
+    total = sum(group_sizes)
+    raw = [size * n / total for n in group_sizes]
+    allocation = [
+        min(math.floor(r), n) if cap else math.floor(r)
+        for r, n in zip(raw, group_sizes, strict=True)
+    ]
+    order = sorted(range(len(group_sizes)), key=lambda g: raw[g] - math.floor(raw[g]), reverse=True)
+    step = 0
+    while sum(allocation) < size:
+        g = order[step % len(order)]
+        if not cap or allocation[g] < group_sizes[g]:
+            allocation[g] += 1
+        step += 1
+    return allocation

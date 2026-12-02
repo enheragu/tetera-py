@@ -55,7 +55,7 @@ The library implements, as one reusable toolkit, the methods of two studies, cit
 |---|---|---|
 | What does this tea taste like, cup to cup? | How do I summarize a set of runs, which distribution family fits them, and can this many runs tell? | `describe` |
 | Is it one kind of tea or another? | Which distribution families suit the runs and the bounds of the metric: normal, skewed upward, or skewed toward the bound | `families` |
-| How many cups do I need to taste? | How many runs do I need, and how precise is an estimate with N runs? | `planning` |
+| How many cups do I need to taste? | How many runs do I need, how precise is an estimate with N runs, and how large a test set does an order need? | `planning` |
 | Is this tea really better, or was it one good cup? | Is an improvement real or seed noise? Are two conditions equivalent? | `compare` |
 | Which tea is best, and how sure am I? | Which condition is best, and how sure is that? | `ranking` |
 | Does changing the recipe really help? | Does an ablation conclusion hold, and which of several conditions differ? | `ablation` |

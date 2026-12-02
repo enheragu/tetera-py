@@ -46,21 +46,24 @@ def test_uncertainty_of_the_best_run_survives_resamples_without_spread() -> None
     y = [0.79, 0.80, 0.815, 0.82, 0.83]
     result = ranking.misranking_uncertainty(x, y, ACC, 1, method="montecarlo", n_outer=300, rng=0)
     assert 0.0 <= result.ci[0] <= result.p_switch <= result.ci[1] <= 1.0
-    better, worse = np.array([0.9, 0.9, 0.9]), np.array([0.8, 0.85, 0.82])
+    better, worse = np.array([[0.9, 0.9, 0.9]]), np.array([[0.8, 0.85, 0.82]])
     p_switch, p_tie = ranking._exact_best_parametric(better, worse, ACC, 3, "normal", 1)
-    assert p_tie == 0.0
-    assert 0.0 <= p_switch < 0.5
-    assert ranking._exact_best_parametric(better, better, ACC, 3, "normal", 1) == (0.0, 1.0)
+    assert p_tie[0] == 0.0
+    assert 0.0 <= p_switch[0] < 0.5
+    same = ranking._exact_best_parametric(better, better, ACC, 3, "normal", 1)
+    assert (same[0][0], same[1][0]) == (0.0, 1.0)
 
 
 def test_exact_mean_form_of_constant_conditions_is_a_fixed_outcome() -> None:
     """A4: a constant resample with the order reversed switches for sure."""
-    reversed_order = ranking._exact_mean_normal(np.full(3, 0.90), np.full(3, 0.91), ACC, 3, 1)
-    kept_order = ranking._exact_mean_normal(np.full(3, 0.91), np.full(3, 0.90), ACC, 3, 1)
-    tied = ranking._exact_mean_normal(np.full(3, 0.90), np.full(3, 0.90), ACC, 3, 1)
-    assert reversed_order == (1.0, 0.0)
-    assert kept_order == (0.0, 0.0)
-    assert tied == (0.0, 1.0)
+    low, high = np.full((1, 3), 0.90), np.full((1, 3), 0.91)
+    for better, worse, expected in (
+        (low, high, (1.0, 0.0)),
+        (high, low, (0.0, 0.0)),
+        (low, low, (0.0, 1.0)),
+    ):
+        p_switch, p_tie = ranking._exact_mean_normal(better, worse, ACC, 3, 1)
+        assert (p_switch[0], p_tie[0]) == expected
 
 
 def test_ablation_risk_rejects_a_cell_too_small_for_its_fit() -> None:
@@ -205,11 +208,11 @@ def test_degenerate_inputs_have_closed_answers_or_clear_errors() -> None:
     """The degenerate branches of the fixes: point masses, perfect agreement, no variance."""
     from_table: Any = np.True_
     assert Metric("a", higher_is_better=from_table).higher_is_better is True
-    better, constant_worse = np.array([0.80, 0.85, 0.82]), np.full(3, 0.84)
+    better, constant_worse = np.array([[0.80, 0.85, 0.82]]), np.full((1, 3), 0.84)
     p_switch, p_tie = ranking._exact_best_parametric(better, constant_worse, ACC, 2, "normal", 1)
     z = (0.84 - better.mean()) / better.std(ddof=1)
-    assert p_switch == pytest.approx(float(special.ndtr(z)) ** 2)
-    assert p_tie == 0.0
+    assert p_switch[0] == pytest.approx(float(special.ndtr(z)) ** 2)
+    assert p_tie[0] == 0.0
     additive = np.array([[1.0, 2.0, 3.0], [2.0, 3.0, 4.0], [5.0, 6.0, 7.0]])
     assert ablation.icc_3_1(additive).icc == 1.0
     with pytest.raises(ValueError, match="ICC is undefined"):

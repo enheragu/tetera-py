@@ -16,6 +16,8 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+- Feature: the misranking functions take `reference="quantile"`, which orders the conditions by the quantile of `family` fitted to all their runs, at level `q`: the order of a table of P90s, for example, while the simulated conditions are summarized by single runs. `misranking_exact` and `misranking_uncertainty` take `q` for it.
+- Performance: `misranking_uncertainty` computes the exact probability of all its outer resamples at once instead of one pair at a time, about eight times faster with five runs per condition; the resamples, and so the results for a seed, do not change. The best of several runs drawn from two fitted families still needs a numerical integral per resample.
 - Feature: `describe.expected_coverage` gives the share of runs expected at a fitted quantile or better for the runs of a condition, counted on the runs it was fitted to or leaving each run out, in closed form for the four families fitted as a normal. With few runs it is not the nominal share: a P90 fitted to 5 runs covers 8.7 % of them, and 16.7 % of runs left out, instead of 10 %. `FamilyFit` reports it next to each coverage, as `expected_coverage` and `expected_coverage_loo`.
 - Bugfix: `checks.check_family` compares the coverage with the share expected for the runs of each condition instead of the nominal one, which with few runs leaned the warning towards a coverage too low; the docstring of `FamilyFit.coverage` no longer says that it should be close to the nominal share.
 - Feature: `FamilyReport.skewness_log` gives the skewness on the logarithm of the runs, the scale on which a lognormal is normal, which needed a second `family_check` on the logarithms.

@@ -65,10 +65,10 @@ __all__ = [
 
 Statistic = Literal["best", "mean", "quantile"]
 Method = Literal["montecarlo", "bootstrap"]
-Reference = Literal["statistic", "best", "mean"]
+Reference = Literal["statistic", "best", "mean", "quantile"]
 STATISTICS: tuple[Statistic, ...] = ("best", "mean", "quantile")
 METHODS: tuple[Method, ...] = ("montecarlo", "bootstrap")
-REFERENCES: tuple[Reference, ...] = ("statistic", "best", "mean")
+REFERENCES: tuple[Reference, ...] = ("statistic", "best", "mean", "quantile")
 
 RNG = np.random.Generator | int | None
 
@@ -96,8 +96,9 @@ class Misranking:
     ddof : int
         Delta degrees of freedom of the fitted scale.
     q : float or None
-        Level of the quantile statistic, or ``None`` for the other statistics.
-    reference : {"statistic", "best", "mean"}
+        Level of the quantile statistic or of the quantile reference; ``None`` when neither is a
+        quantile.
+    reference : {"statistic", "best", "mean", "quantile"}
         Statistic that defines the reference order over all the runs.
     n_resamples : int or None
         Number of simulated comparisons, or ``None`` for an exact result.
@@ -202,10 +203,14 @@ def misranking_probability(
     ddof : int, default 1
         Delta degrees of freedom of the fitted scale. Study 06 used 0 for its draws.
     q : float, optional
-        Level of the quantile statistic; by default :meth:`Metric.reported_level`.
-    reference : {"statistic", "best", "mean"}, default "statistic"
+        Level of the quantile statistic, or of the quantile reference; by default
+        :meth:`Metric.reported_level`.
+    reference : {"statistic", "best", "mean", "quantile"}, default "statistic"
         Statistic that defines the reference order over all the runs. By default the same one
-        that summarizes the simulated runs.
+        that summarizes the simulated runs. ``"quantile"`` orders the conditions by the quantile
+        of ``family`` fitted to all their runs, at level ``q``: the order of a table of P90s, for
+        example, while the simulated conditions are summarized by single runs. It needs at least
+        two runs per condition.
     tie_tolerance : float, default 1e-9
         Statistics closer than this, in the units of the metric, are tied. It is
         absolute: it absorbs rounding for metrics of order one, and needs scaling for metrics on
@@ -325,7 +330,7 @@ def ranking_stability(
         raise ValueError(msg)
     runs = [metric.check_runs(groups[name], name=f"groups[{name!r}]") for name in names]
     level = _check_settings(metric, n_runs, statistic, method, family, ddof, q, reference)
-    if statistic == "quantile":
+    if "quantile" in (statistic, reference):
         for name, values in zip(names, runs, strict=True):
             problem = fam.support_problem(values, family, metric)
             if problem is not None:
@@ -410,6 +415,7 @@ def misranking_exact(
     method: Method = "montecarlo",
     family: Family = "normal",
     ddof: int = defaults.DDOF,
+    q: float | None = None,
     reference: Reference = "statistic",
     tie_tolerance: float = defaults.TIE_TOLERANCE,
 ) -> Misranking:
@@ -429,9 +435,9 @@ def misranking_exact(
 
     Parameters
     ----------
-    a, b, metric, n_runs, statistic, method, family, ddof, reference, tie_tolerance
-        As in :func:`misranking_probability`, with the same defaults. ``tie_tolerance`` only
-        applies to the reference order.
+    a, b, metric, n_runs, statistic, method, family, ddof, q, reference, tie_tolerance
+        As in :func:`misranking_probability`, with the same defaults. ``q`` only applies to the
+        quantile reference, and ``tie_tolerance`` only to the reference order.
 
     Returns
     -------
@@ -455,7 +461,7 @@ def misranking_exact(
     """
     runs = [metric.check_runs(a, name="a"), metric.check_runs(b, name="b")]
     _check_exact_form(statistic, method, family, n_runs)
-    level = _check_settings(metric, n_runs, statistic, method, family, ddof, None, reference)
+    level = _check_settings(metric, n_runs, statistic, method, family, ddof, q, reference)
     if method == "montecarlo":
         for values in runs:
             _check_fit_size(values, ddof)
@@ -522,6 +528,27 @@ def _exact_switch(
     ddof: int,
 ) -> tuple[float, float]:
     """Return the exact P(switch) and P(tie) for a combination that has an exact form."""
+    p_switch, p_tie = _exact_switch_rows(
+        better[None, :], worse[None, :], metric, n_runs, statistic, method, family, ddof
+    )
+    return float(p_switch[0]), float(p_tie[0])
+
+
+def _exact_switch_rows(
+    better: NDArray[np.float64],
+    worse: NDArray[np.float64],
+    metric: Metric,
+    n_runs: int,
+    statistic: Statistic,
+    method: Method,
+    family: Family,
+    ddof: int,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the exact P(switch) and P(tie) of each row, one pair of sets of runs per row.
+
+    The double Bootstrap of :func:`misranking_uncertainty` needs thousands of pairs, and one call
+    for all of them avoids a Python loop over the pairs.
+    """
     if method == "bootstrap":
         return _exact_best_bootstrap(_orient(better, metric), _orient(worse, metric), n_runs)
     if family == "normal" and statistic == "mean":
@@ -556,8 +583,13 @@ def _check_settings(
         msg = f"ddof must be zero or positive, got {ddof}"
         raise ValueError(msg)
     if statistic != "quantile":
+        if reference == "quantile":
+            return metric.reported_level() if q is None else as_level(q)
         if q is not None:
-            msg = f"q only applies to the quantile statistic, got statistic={statistic!r}"
+            msg = (
+                "q only applies to the quantile statistic or reference, got "
+                f"statistic={statistic!r} and reference={reference!r}"
+            )
             raise ValueError(msg)
         return None
     if n_runs < 2:
@@ -690,18 +722,32 @@ def _oriented_statistic(
 
 def _exact_best_bootstrap(
     better: NDArray[np.float64], worse: NDArray[np.float64], n_runs: int
-) -> tuple[float, float]:
-    """Return P(worse wins) and P(tie) for the best of ``n_runs`` resampled runs, oriented."""
-    support = np.unique(np.concatenate([better, worse]))
-    sorted_better, sorted_worse = np.sort(better), np.sort(worse)
-    below_better = np.searchsorted(sorted_better, support, side="left") / better.size
-    upto_better = np.searchsorted(sorted_better, support, side="right") / better.size
-    below_worse = np.searchsorted(sorted_worse, support, side="left") / worse.size
-    upto_worse = np.searchsorted(sorted_worse, support, side="right") / worse.size
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return P(worse wins) and P(tie) per row for the best of ``n_runs`` resampled runs, oriented.
+
+    The support of each row is the set of its distinct values. The runs of both conditions are
+    sorted together, and each distinct value is read at the last of its copies, where the counts
+    of runs at or below it are complete.
+    """
+    n_better, n_worse = better.shape[1], worse.shape[1]
+    values = np.concatenate([better, worse], axis=1)
+    order = np.argsort(values, axis=1)
+    ordered = np.take_along_axis(values, order, axis=1)
+    from_better = order < n_better
+    last = np.ones(values.shape, dtype=bool)
+    last[:, :-1] = ordered[:, 1:] != ordered[:, :-1]
+    counted = np.cumsum(from_better, axis=1, dtype=np.int32)
+    upto_better = counted[last] / n_better
+    upto_worse = (np.arange(1, values.shape[1] + 1) - counted)[last] / n_worse
+    starts = np.zeros(values.shape[0], dtype=np.intp)
+    starts[1:] = np.cumsum(np.count_nonzero(last, axis=1))[:-1]
+    below_better, below_worse = np.empty_like(upto_better), np.empty_like(upto_worse)
+    below_better[1:], below_worse[1:] = upto_better[:-1], upto_worse[:-1]
+    below_better[starts] = below_worse[starts] = 0.0
     best_better_at = upto_better**n_runs - below_better**n_runs
     best_worse_at = upto_worse**n_runs - below_worse**n_runs
-    p_worse_wins = float(np.sum(best_worse_at * below_better**n_runs))
-    p_tie = float(np.sum(best_better_at * best_worse_at))
+    p_worse_wins = np.add.reduceat(best_worse_at * below_better**n_runs, starts)
+    p_tie = np.add.reduceat(best_better_at * best_worse_at, starts)
     return p_worse_wins, p_tie
 
 
@@ -711,25 +757,22 @@ def _exact_mean_normal(
     metric: Metric,
     n_runs: int,
     ddof: int,
-) -> tuple[float, float]:
-    """Return P(worse wins) and P(tie) for the mean of ``n_runs`` runs drawn from fitted normals.
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return P(worse wins) and P(tie) per row for the mean of ``n_runs`` runs of fitted normals.
 
     Without spread in either condition both means are fixed, and the result is certain.
     """
-    gap = float(_orient(better, metric).mean() - _orient(worse, metric).mean())
-    spread = math.sqrt((better.var(ddof=ddof) + worse.var(ddof=ddof)) / n_runs)
-    if spread == 0.0:
-        return _fixed_outcome(gap)
-    return float(stats.norm.sf(gap / spread)), 0.0
+    gap = _orient(better, metric).mean(axis=1) - _orient(worse, metric).mean(axis=1)
+    spread = np.sqrt((better.var(axis=1, ddof=ddof) + worse.var(axis=1, ddof=ddof)) / n_runs)
+    p_switch, p_tie = _fixed_outcome(gap)
+    varies = spread > 0.0
+    p_switch[varies] = special.ndtr(-(gap[varies] / spread[varies]))
+    return p_switch, p_tie
 
 
-def _fixed_outcome(gap: float) -> tuple[float, float]:
+def _fixed_outcome(gap: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Return P(worse wins) and P(tie) when both statistics are fixed, ``gap`` = better - worse."""
-    if gap < 0.0:
-        return 1.0, 0.0
-    if gap == 0.0:
-        return 0.0, 1.0
-    return 0.0, 0.0
+    return (gap < 0.0).astype(np.float64), (gap == 0.0).astype(np.float64)
 
 
 def _exact_best_parametric(
@@ -739,29 +782,45 @@ def _exact_best_parametric(
     n_runs: int,
     family: Family,
     ddof: int,
-) -> tuple[float, float]:
-    """Return P(worse wins) and P(tie) for the best of ``n_runs`` runs drawn from the fitted family.
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return P(worse wins) and P(tie) per row for the best of ``n_runs`` runs of the fitted family.
 
     The logarithm is increasing, so for the lognormal the best run is computed on the logarithmic
     scale with a normal, where the orientation is the same as on the original scale. A condition
     without spread is a point mass: its best run is its value, and the other condition is compared
-    with it in closed form.
+    with it in closed form. The best of several runs of two spread conditions needs a numerical
+    integral, one row at a time.
     """
     if family == "lognormal":
         if np.any(better <= 0.0) or np.any(worse <= 0.0):
             msg = "the lognormal family needs strictly positive values"
             raise ValueError(msg)
         better, worse = np.log(better), np.log(worse)
-    mean_b, mean_w = float(_orient(better, metric).mean()), float(_orient(worse, metric).mean())
-    sd_b, sd_w = float(better.std(ddof=ddof)), float(worse.std(ddof=ddof))
-    if sd_b == 0.0 and sd_w == 0.0:
-        return _fixed_outcome(mean_b - mean_w)
-    if sd_w == 0.0:
-        return float(special.ndtr((mean_w - mean_b) / sd_b) ** n_runs), 0.0
-    if sd_b == 0.0:
-        return float(1.0 - special.ndtr((mean_b - mean_w) / sd_w) ** n_runs), 0.0
+    mean_b, mean_w = _orient(better, metric).mean(axis=1), _orient(worse, metric).mean(axis=1)
+    sd_b, sd_w = better.std(axis=1, ddof=ddof), worse.std(axis=1, ddof=ddof)
+    p_switch, p_tie = _fixed_outcome(mean_b - mean_w)
+    fixed_b, fixed_w = sd_b == 0.0, sd_w == 0.0
+    p_tie[~(fixed_b & fixed_w)] = 0.0
+    rows = fixed_w & ~fixed_b
+    p_switch[rows] = special.ndtr((mean_w[rows] - mean_b[rows]) / sd_b[rows]) ** n_runs
+    rows = fixed_b & ~fixed_w
+    p_switch[rows] = 1.0 - special.ndtr((mean_b[rows] - mean_w[rows]) / sd_w[rows]) ** n_runs
+    rows = ~fixed_b & ~fixed_w
     if n_runs == 1:
-        return float(stats.norm.sf((mean_b - mean_w) / math.hypot(sd_b, sd_w))), 0.0
+        spread = np.hypot(sd_b[rows], sd_w[rows])
+        p_switch[rows] = special.ndtr(-((mean_b[rows] - mean_w[rows]) / spread))
+        return p_switch, p_tie
+    for i in np.flatnonzero(rows):
+        p_switch[i] = _best_of_n_integral(
+            float(mean_b[i]), float(mean_w[i]), float(sd_b[i]), float(sd_w[i]), n_runs
+        )
+    return p_switch, p_tie
+
+
+def _best_of_n_integral(
+    mean_b: float, mean_w: float, sd_b: float, sd_w: float, n_runs: int
+) -> float:
+    """Return P(worse wins) for the best of ``n_runs`` normal runs of two spread conditions."""
     root_two_pi = math.sqrt(2.0 * math.pi)
     gap, ratio = (mean_b - mean_w) / sd_w, sd_w / sd_b
 
@@ -783,7 +842,7 @@ def _exact_best_parametric(
         limit=200,
         epsabs=1e-12,
     )
-    return min(1.0, max(0.0, float(value))), 0.0
+    return min(1.0, max(0.0, float(value)))
 
 
 _EXACT_SPAN = 12.0
@@ -967,6 +1026,7 @@ def misranking_uncertainty(
     method: Method = "montecarlo",
     family: Family = "normal",
     ddof: int = defaults.DDOF,
+    q: float | None = None,
     reference: Reference = "statistic",
     alpha: float = defaults.ALPHA,
     n_outer: int = defaults.N_OUTER,
@@ -977,7 +1037,7 @@ def misranking_uncertainty(
 
     Parameters
     ----------
-    a, b, metric, n_runs, statistic, method, family, ddof, reference, tie_tolerance
+    a, b, metric, n_runs, statistic, method, family, ddof, q, reference, tie_tolerance
         As in :func:`misranking_exact`; the combination must have an exact form.
     alpha : float, default 0.05
         One minus the level of the interval.
@@ -992,7 +1052,7 @@ def misranking_uncertainty(
     """
     runs = [metric.check_runs(a, name="a"), metric.check_runs(b, name="b")]
     _check_exact_form(statistic, method, family, n_runs)
-    level = _check_settings(metric, n_runs, statistic, method, family, ddof, None, reference)
+    level = _check_settings(metric, n_runs, statistic, method, family, ddof, q, reference)
     if n_outer < 2 or not 0.0 < alpha < 0.5:
         msg = f"need n_outer >= 2 and 0 < alpha < 0.5, got {n_outer} and {alpha}"
         raise ValueError(msg)
@@ -1010,12 +1070,19 @@ def misranking_uncertainty(
         better.size,
         worse.size,
     )
-    outer = np.empty(n_outer)
+    # The resamples are drawn one pair at a time, alternating the conditions, so that a seed
+    # always gives the same resamples; the probabilities are then computed in blocks of pairs.
+    better_rows = np.empty((n_outer, better.size))
+    worse_rows = np.empty((n_outer, worse.size))
     for i in range(n_outer):
-        better_i = better[generator.integers(0, better.size, better.size)]
-        worse_i = worse[generator.integers(0, worse.size, worse.size)]
-        outer[i] = _exact_switch(
-            better_i, worse_i, metric, n_runs, statistic, method, family, ddof
+        better_rows[i] = better[generator.integers(0, better.size, better.size)]
+        worse_rows[i] = worse[generator.integers(0, worse.size, worse.size)]
+    outer = np.empty(n_outer)
+    block = max(1, defaults.CHUNK_DRAWS // (better.size + worse.size))
+    for first in range(0, n_outer, block):
+        rows = slice(first, first + block)
+        outer[rows] = _exact_switch_rows(
+            better_rows[rows], worse_rows[rows], metric, n_runs, statistic, method, family, ddof
         )[0]
     sd = float(outer.std(ddof=1))
     low, high = np.percentile(outer, [100 * alpha / 2, 100 * (1 - alpha / 2)])

@@ -21,9 +21,9 @@ References
 ----------
 .. [1] Heredia-Aguado, E. et al. The Impact of Performance Variability on Neural Network
    Evaluation and its Implications for Model Design. Manuscript submitted for publication (2026).
-.. [2] Heredia-Aguado, E. et al. Variance-Aware Evaluation of Behavioral Choice Prediction Models:
-   A Replication and Extension on the Choice Prediction Competition 2018. Manuscript submitted for
-   publication (2026).
+.. [2] Heredia-Aguado, E. et al. Training Variability as a Threat to Conclusion Validity: A
+   Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice Prediction Benchmark.
+   Manuscript submitted for publication (2026).
 """
 
 import itertools

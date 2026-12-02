@@ -33,9 +33,9 @@ The library implements, as one reusable toolkit, the methods of two studies, cit
 > Variability on Neural Network Evaluation and its Implications for Model Design*. Manuscript
 > submitted for publication.
 
-> **Study 08.** Heredia-Aguado, E., Rujano, A., Valiente, D., & Gil, A. *Variance-Aware Evaluation of Behavioral
-> Choice Prediction Models: A Replication and Extension on the Choice Prediction Competition 2018*.
-> Manuscript submitted for publication.
+> **Study 08.** Heredia-Aguado, E., Rujano, A., Valiente, D., Gil, A., & Payá, L. *Training Variability as a
+> Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice
+> Prediction Benchmark*. Manuscript submitted for publication.
 
 - **Code of the studies:** [mnist-learning-playground](https://github.com/enheragu/mnist-learning-playground)
   ([doi.org/10.5281/zenodo.24003004](https://doi.org/10.5281/zenodo.24003004)) and

@@ -16,4 +16,4 @@ Small extracts of deposited per-run results, used by the regression tests to rep
 
 When using these data, cite the studies they come from:
 - Heredia-Aguado, Rujano, Ballesta, Valiente and Gil, *The Impact of Performance Variability on Neural Network Evaluation and its Implications for Model Design* (study 06);
-- Heredia-Aguado, Rujano, Valiente and Gil, *Variance-Aware Evaluation of Behavioral Choice Prediction Models: A Replication and Extension on the Choice Prediction Competition 2018* (study 08).
+- Heredia-Aguado, Rujano, Valiente, Gil and Payá, *Training Variability as a Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice Prediction Benchmark* (study 08).

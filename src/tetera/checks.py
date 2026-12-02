@@ -554,8 +554,9 @@ def check_family(
     """Check the coverage of the fitted quantile, and whether the runs can judge the family.
 
     The coverage is the share of runs at the fitted quantile of ``family`` or better. A coverage
-    further than ``tolerance_se`` binomial standard errors from the expected share is a warning;
-    with few runs that tolerance is wide, so a missing warning is weak evidence of a good fit.
+    further than ``tolerance_se`` binomial standard errors from the share expected with the runs
+    of each condition (:func:`tetera.describe.expected_coverage`) is a warning; with few runs that
+    tolerance is wide, so a missing warning is weak evidence of a good fit.
     Then every family that suits the runs and the metric is compared with
     :func:`tetera.describe.family_discrimination`, for the group of runs that the families tell
     apart least. When the runs do not tell the families apart, the finding says so and whether the
@@ -590,9 +591,12 @@ def check_family(
 
     Notes
     -----
-    The coverage is compared with its expectation within ``tolerance_se`` binomial standard
-    errors, which a single group of fewer than some 15 runs cannot exceed whatever its values:
-    with few runs the informative part is whether they can tell the families apart at all.
+    With few runs the coverage expected is below the nominal share, because the quantile is
+    fitted to the same runs: 8.7 % instead of 10 % for a P90 fitted to 5 runs. The gamma and beta
+    families have no closed form for it, and their coverage is compared with the nominal share.
+    A single condition of fewer than 14 runs cannot depart from the expected share by
+    ``tolerance_se`` binomial standard errors whatever its values: with few runs the informative
+    part is whether they can tell the families apart at all.
     """
     declared = _as_family(family)
     groups = _as_groups(runs, metric)
@@ -638,17 +642,24 @@ def check_family(
             )
         )
     if chosen.coverage is not None and chosen.n_runs:
-        se = float(np.sqrt(report.expected_share * (1 - report.expected_share) / chosen.n_runs))
-        if abs(chosen.coverage - report.expected_share) > tolerance_se * se:
+        nominal = report.expected_share
+        expected = nominal if chosen.expected_coverage is None else chosen.expected_coverage
+        se = float(np.sqrt(expected * (1 - expected) / chosen.n_runs))
+        if abs(chosen.coverage - expected) > tolerance_se * se:
+            reference = (
+                f"{nominal:.0%} expected"
+                if chosen.expected_coverage is None
+                else f"{expected:.1%} expected with these runs ({nominal:.0%} with many)"
+            )
             findings.append(
                 Finding(
                     "family",
                     "warning",
                     f"The fitted {declared} quantile covers {chosen.coverage:.1%} of the runs, "
-                    f"compared with {report.expected_share:.0%} expected. Consider another family, or "
-                    "reporting the empirical quantile with the number of runs.",
+                    f"compared with {reference}. Consider another family, or reporting the "
+                    "empirical quantile with the number of runs.",
                     "family",
-                    {"coverage": chosen.coverage, "expected": report.expected_share},
+                    {"coverage": chosen.coverage, "expected": expected, "nominal": nominal},
                 )
             )
     findings.extend(

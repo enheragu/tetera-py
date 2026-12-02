@@ -16,6 +16,9 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+- Feature: `describe.expected_coverage` gives the share of runs expected at a fitted quantile or better for the runs of a condition, counted on the runs it was fitted to or leaving each run out, in closed form for the four families fitted as a normal. With few runs it is not the nominal share: a P90 fitted to 5 runs covers 8.7 % of them, and 16.7 % of runs left out, instead of 10 %. `FamilyFit` reports it next to each coverage, as `expected_coverage` and `expected_coverage_loo`.
+- Bugfix: `checks.check_family` compares the coverage with the share expected for the runs of each condition instead of the nominal one, which with few runs leaned the warning towards a coverage too low; the docstring of `FamilyFit.coverage` no longer says that it should be close to the nominal share.
+- Feature: `FamilyReport.skewness_log` gives the skewness on the logarithm of the runs, the scale on which a lognormal is normal, which needed a second `family_check` on the logarithms.
 - Docs: worked examples in `examples/` replicate analyses of the two studies from their per-run results, from the summary of a condition to the automated checks. A test runs them on the data extracts, so that they keep working as the API changes.
 - API: the module `tetera.logs` is now `tetera.epochs`, with the same functions. Its old name read as the logging of the library, while the module reads per-epoch training curves and fixes the epoch at which each run is reported. The extra `logs`, which installs the readers of the training logs of other tools, keeps its name.
 - Bugfix: the findings of `checks` agree in number with their counts, as in "1 run repeats a seed of its condition", "1 condition does not keep its first runs" and "its order" for a single pair; a single case read "1 runs repeat" or "1 conditions do not keep".

@@ -14,9 +14,11 @@ References
    publication (2026). The P10 of a fitted lognormal for a zero-bounded error, and its fit check.
 """
 
+import functools
 import inspect
 import logging
 import math
+import numbers
 import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -47,6 +49,7 @@ __all__ = [
     "Summary",
     "TailRate",
     "empirical_quantile",
+    "expected_coverage",
     "family_check",
     "family_discrimination",
     "family_fit_test",
@@ -272,6 +275,129 @@ def _fitted_value(array: NDArray[np.float64], z: float, family: Family, ddof: in
     return float(np.exp(logs.mean() + z * logs.std(ddof=ddof)))
 
 
+_NORMAL_SCALE: tuple[Family, ...] = tuple(f for f in FAMILIES if fam._BASE_OF[f] == "normal")
+"""The families fitted as a normal on their own scale, by mean and SD."""
+
+
+def expected_coverage(
+    n_runs: int,
+    metric: Metric,
+    *,
+    q: float | None = None,
+    family: CandidateFamily = "normal",
+    ddof: int = defaults.DDOF,
+    leave_one_out: bool = False,
+) -> float:
+    """Return the share of runs expected at the fitted quantile or better, given the runs.
+
+    A quantile fitted to few runs follows those runs, so the share of runs at it or better is not
+    the nominal ``1 - q`` of a P90, or ``q`` of a P10. Counted on the runs it was fitted to, the
+    share is lower: a P90 fitted to 5 normal runs leaves 8.7 % of them at it or above on average,
+    and with 3 runs none at all. A run compared with the quantile fitted to the other runs of its
+    condition lands beyond it more often: 16.7 % of the time with 5 runs. Both shares approach the
+    nominal one as the runs grow (9.6 % and 12.9 % with 10 runs, 9.8 % and 11.4 % with 20). They
+    are the expectations for the ``coverage`` and ``coverage_loo`` of :func:`family_check`.
+
+    Parameters
+    ----------
+    n_runs : int
+        Runs of the condition, counting the one left out with ``leave_one_out``.
+    metric : Metric
+        The metric, for its orientation and its reported level.
+    q : float, optional
+        Level of the quantile; by default :meth:`Metric.reported_level`.
+    family : str, default "normal"
+        A family fitted as a normal on its own scale: ``"normal"``, ``"lognormal"``,
+        ``"lognormal_to_bound"`` or ``"logit_normal"``. The four give the same share.
+    ddof : int, default 1
+        Delta degrees of freedom of the fitted SD.
+    leave_one_out : bool, default False
+        Whether each run is compared with the quantile fitted to the other runs.
+
+    Returns
+    -------
+    float
+
+    Raises
+    ------
+    ValueError
+        If ``n_runs`` is below 2 (3 with ``leave_one_out``), ``ddof`` leaves the fitted SD
+        without degrees of freedom, or ``family`` is fitted by maximum likelihood (the gamma and
+        beta families), for which the share has no closed form.
+
+    Notes
+    -----
+    For ``n`` runs from a normal, ``T = (x_i - mean) / s`` (``s`` with ``ddof=1``) lies within
+    ``±(n - 1) / sqrt(n)``, and ``n T^2 / (n - 1)^2`` follows a beta distribution with parameters
+    ``1/2`` and ``(n - 2) / 2`` [1]_. A run left out of the ``m = n - 1`` others gives
+    ``(x_i - mean) / (s sqrt(1 + 1/m))``, a Student t with ``m - 1`` degrees of freedom, with the
+    mean and ``s`` of those others. The fitted quantile ``mean + z_q s_ddof`` is a threshold on
+    either. The share is that of runs drawn from the family; the clipping of the quantile to the
+    bounds of the metric is not part of it.
+
+    References
+    ----------
+    .. [1] Thompson, W. R. (1935). On a criterion for the rejection of observations and the
+       distribution of the ratio of deviation to sample standard deviation. The Annals of
+       Mathematical Statistics, 6(4), 214-219.
+
+    Examples
+    --------
+    >>> accuracy = Metric("accuracy", higher_is_better=True, bounds=(0.0, 1.0))
+    >>> round(expected_coverage(5, accuracy), 4), round(expected_coverage(3, accuracy), 4)
+    (0.0867, 0.0)
+    >>> round(expected_coverage(5, accuracy, leave_one_out=True), 4)
+    0.1674
+    """
+    given: object = n_runs
+    minimum = 3 if leave_one_out else 2
+    if isinstance(given, bool) or not isinstance(given, numbers.Integral) or given < minimum:
+        msg = f"n_runs must be an integer of at least {minimum}, got {n_runs!r}"
+        raise ValueError(msg)
+    level = metric.reported_level() if q is None else as_level(q)
+    chosen = fam._as_family(family)
+    if chosen not in _NORMAL_SCALE:
+        msg = (
+            f"the {chosen} family is fitted by maximum likelihood, and its expected coverage has "
+            f"no closed form; the families fitted as a normal have one: {_NORMAL_SCALE}"
+        )
+        raise ValueError(msg)
+    fitted = int(n_runs) - 1 if leave_one_out else int(n_runs)
+    check_ddof(ddof, fitted)
+    return _expected_share(
+        fitted, _coverage_threshold(level, metric), ddof, leave_one_out=leave_one_out
+    )
+
+
+def _coverage_threshold(level: float, metric: Metric) -> float:
+    """Return the standard score beyond which a run is at the fitted quantile or better."""
+    z = float(stats.norm.ppf(level))
+    return z if metric.higher_is_better else -z
+
+
+@functools.lru_cache(maxsize=256)
+def _expected_share(n_fitted: int, threshold: float, ddof: int, *, leave_one_out: bool) -> float:
+    """Return the chance that a normal run lies beyond ``mean + threshold * sd_ddof``.
+
+    The mean and SD are those of ``n_fitted`` runs: the run is one of them, or a new one with
+    ``leave_one_out``.
+    """
+    score = threshold * math.sqrt((n_fitted - 1) / (n_fitted - ddof))
+    if leave_one_out:
+        return float(stats.t.sf(score / math.sqrt(1.0 + 1.0 / n_fitted), n_fitted - 1))
+    return _studentized_sf(score, n_fitted)
+
+
+def _studentized_sf(score: float, n_runs: int) -> float:
+    """Return ``P(T >= score)`` for ``T = (x_i - mean) / s`` of ``n_runs`` normal runs."""
+    if score < 0:
+        return 1.0 - _studentized_sf(-score, n_runs)
+    if n_runs == 2:
+        return 0.5 if score <= math.sqrt(0.5) else 0.0
+    unit = score * score * n_runs / (n_runs - 1) ** 2
+    return 0.5 * float(stats.beta.sf(unit, 0.5, (n_runs - 2) / 2))
+
+
 def summarize(
     values: ArrayLike,
     metric: Metric,
@@ -343,10 +469,12 @@ class FamilyFit:
     family : str
         The family, one of :data:`tetera.families.FAMILIES`.
     coverage : float or None
-        Share of runs at the fitted reported quantile or better, pooled over groups. It should be
-        close to ``1 - q`` for a P90 and to ``q`` for a P10.
+        Share of runs at the fitted reported quantile or better, pooled over groups. With many
+        runs per group it approaches ``1 - q`` for a P90 and ``q`` for a P10; with few it is
+        lower, and ``expected_coverage`` gives the value to compare it with.
     coverage_loo : float or None
         The same, with each run compared with the quantile fitted to the other runs of its group.
+        With few runs it is higher than the nominal share (``expected_coverage_loo``).
     n_runs : int
         Runs in ``coverage``.
     n_loo : int
@@ -361,6 +489,11 @@ class FamilyFit:
     n_skipped : int
         Runs of groups that the family cannot describe, such as non-positive runs for the
         lognormal or runs at the bound for the families to the bound.
+    expected_coverage, expected_coverage_loo : float or None
+        Shares expected in ``coverage`` and ``coverage_loo`` for runs drawn from the family, with
+        the runs that each group has (:func:`expected_coverage`, weighted by the runs counted in
+        each group). ``None`` for the gamma and beta families, which have no closed form; the
+        nominal ``FamilyReport.expected_share`` is then the reference.
     """
 
     family: CandidateFamily
@@ -372,6 +505,8 @@ class FamilyFit:
     log_likelihood: float | None
     aic: float | None = None
     n_skipped: int = 0
+    expected_coverage: float | None = None
+    expected_coverage_loo: float | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Return the fields as plain, JSON- and YAML-serializable values."""
@@ -391,7 +526,9 @@ class FamilyReport:
     q : float
         Level of the reported quantile.
     expected_share : float
-        Share of runs expected at the quantile or better.
+        Nominal share of runs at the quantile or better, ``1 - q`` for a P90 and ``q`` for a P10,
+        which the coverage approaches with many runs per group. With few runs, compare the
+        coverage with ``FamilyFit.expected_coverage`` instead.
     n_groups : int
         Groups (conditions) pooled.
     fits : tuple of FamilyFit
@@ -400,6 +537,9 @@ class FamilyReport:
         Shape of the runs (one group) or of the pooled within-group standardized residuals.
         Residuals standardized by the SD of their own group are bounded, so with groups of ``n``
         normal runs their excess kurtosis is about ``-6 / (n + 1)``, not zero.
+    skewness_log : float or None
+        The same skewness on the logarithm of the runs, the scale on which a lognormal is normal;
+        ``None`` when some run is not strictly positive.
     shapiro_w, shapiro_p : float
         Shapiro-Wilk test of normality of the same values. With one group it is the usual test.
         With several groups the statistic is that of the pooled residuals, and its p-value is the
@@ -436,6 +576,7 @@ class FamilyReport:
     spread_to_bound: float | None
     n_resamples: int = 0
     n_jitter: int = 0
+    skewness_log: float | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Return the fields as plain, JSON- and YAML-serializable values."""
@@ -615,6 +756,10 @@ def family_check(
         shapiro_w, shapiro_p = _shapiro(values, warn=True)
         without_ties = _p_without_ties(values, n_jitter, rng, warn=False)
         n_null = 0
+    skewness_log = None
+    if all(np.all(g > 0) for g in groups.values()):
+        logs = _pooled_shape_values({name: np.log(g) for name, g in groups.items()})
+        skewness_log = float(stats.skew(logs, bias=bias))
     return FamilyReport(
         metric_name=metric.name,
         q=level,
@@ -629,6 +774,7 @@ def family_check(
         spread_to_bound=_spread_to_bound(groups, metric),
         n_resamples=n_null,
         n_jitter=n_jitter,
+        skewness_log=skewness_log,
     )
 
 
@@ -1526,7 +1672,9 @@ def _family_fit(
 ) -> FamilyFit:
     """Return the coverage and log-likelihood of one family over the groups."""
     hits = n_runs = loo_hits = n_loo = degenerate = skipped = n_groups = 0
-    log_likelihood = 0.0
+    log_likelihood = expected = expected_loo = 0.0
+    closed_form = family in _NORMAL_SCALE
+    threshold = _coverage_threshold(level, metric)
     for values in groups.values():
         if fam.support_problem(values, family, metric) is not None:
             skipped += int(values.size)
@@ -1538,13 +1686,20 @@ def _family_fit(
         quantile = _candidate_quantiles(values[None, :], family, level, ddof, metric)[0]
         hits += int(np.count_nonzero(metric.at_or_better(values, quantile)))
         n_runs += int(values.size)
+        if closed_form:
+            share = _expected_share(int(values.size), threshold, ddof, leave_one_out=False)
+            expected += values.size * share
         log_likelihood += float(fam._log_likelihood_rows(values[None, :], family, metric)[0])
         if values.size >= min_runs_loo and values.size - 1 > ddof:
             others = np.array([np.delete(values, i) for i in range(values.size)])
             usable = np.ptp(others, axis=1) > 0
             left_out = _candidate_quantiles(others[usable], family, level, ddof, metric)
             loo_hits += int(np.count_nonzero(metric.at_or_better(values[usable], left_out)))
-            n_loo += int(np.count_nonzero(usable))
+            n_usable = int(np.count_nonzero(usable))
+            n_loo += n_usable
+            if closed_form:
+                share = _expected_share(int(values.size) - 1, threshold, ddof, leave_one_out=True)
+                expected_loo += n_usable * share
     logger.debug(
         "family %s: %d runs fitted in %d groups, %d left out for its support and %d without "
         "spread; %d fits leaving one run out",
@@ -1565,6 +1720,8 @@ def _family_fit(
         log_likelihood=log_likelihood if n_groups else None,
         aic=4.0 * n_groups - 2.0 * log_likelihood if n_groups else None,
         n_skipped=skipped,
+        expected_coverage=expected / n_runs if closed_form and n_runs else None,
+        expected_coverage_loo=expected_loo / n_loo if closed_form and n_loo else None,
     )
 
 

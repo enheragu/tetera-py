@@ -19,6 +19,13 @@ def test_duplicated_seeds_warn() -> None:
     assert checks.check_duplicated_seeds([1, 2, 3]) == []
 
 
+def test_duplicated_seeds_message_agrees_in_number() -> None:
+    (one,) = checks.check_duplicated_seeds([1, 1, 2])
+    assert one.message.startswith("1 run repeats a seed of its condition")
+    (two,) = checks.check_duplicated_seeds([1, 1, 2, 2, 3])
+    assert two.message.startswith("2 runs repeat a seed of their condition")
+
+
 @pytest.mark.parametrize(
     ("protocol", "attributes", "level"),
     [
@@ -63,6 +70,11 @@ def test_unresolved_pairs() -> None:
     assert "with 1 run per condition" in single[0].message
     several = checks.check_unresolved_pairs(groups, SCORE, n_runs=3, rng=0)
     assert "with 3 runs per condition" in several[0].message
+    assert "Consider reporting its order as unresolved" in single[0].message
+    two_pairs = {**groups, "d": groups["c"] + 0.05}
+    (both,) = checks.check_unresolved_pairs(two_pairs, SCORE, rng=0)
+    assert both.message.startswith("2 adjacent pairs would come out reversed")
+    assert "Consider reporting their order as unresolved" in both.message
     separated = {"a": GENERATOR.normal(0, 0.1, 30), "c": GENERATOR.normal(10, 0.1, 30)}
     assert checks.check_unresolved_pairs(separated, SCORE, rng=0) == []
 
@@ -105,6 +117,15 @@ def test_selection_rule() -> None:
     times = {"a": [3.0, 1.0, 2.0, 4.0], "b": [1.0, 2.0, 3.0]}
     assert checks.check_selection_rule(times, {"a": [1, 2], "b": [0, 1]}, 2) == []
     assert checks.check_selection_rule(times, {"a": [0, 1], "b": [0, 1]}, 2)[0].level == "error"
+
+
+def test_selection_rule_message_agrees_in_number() -> None:
+    times = {"a": [3.0, 1.0, 2.0], "b": [1.0, 2.0, 3.0]}
+    (one,) = checks.check_selection_rule(times, {"a": [0, 1], "b": [0, 1]}, 2)
+    assert one.message.startswith("1 condition does not keep its first 2 runs")
+    late = {"a": [3.0, 1.0, 2.0], "b": [3.0, 1.0, 2.0]}
+    (two,) = checks.check_selection_rule(late, {"a": [0, 1], "b": [0, 1]}, 2)
+    assert two.message.startswith("2 conditions do not keep their first 2 runs")
 
 
 def test_run_checks_orders_errors_first_and_serializes() -> None:

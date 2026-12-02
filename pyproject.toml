@@ -100,6 +100,11 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 
 [tool.ruff]
 line-length = 100
+force-exclude = true  # pre-commit passes file names; the exclusions below still apply
+
+[tool.ruff.format]
+# The worked examples keep a compact layout, with lines of at most 76 characters, to be printed.
+exclude = ["examples/*"]
 
 [tool.ruff.lint]
 extend-select = [
@@ -139,6 +144,7 @@ convention = "numpy"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "T20"]
 "noxfile.py" = ["D", "T20"]
+"examples/**" = ["T20", "PD010"]  # examples print their results; pivot reshapes without aggregating
 
 [[tool.mypy.overrides]]
 module = ["pingouin", "pingouin.*", "statsmodels", "statsmodels.*"]

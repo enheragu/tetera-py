@@ -2,7 +2,7 @@
 
 Study 06 read each MNIST run at the epoch selected on the test set, with a patience of 10 epochs, and
 bounded the optimism of that choice with the last epoch of each run (its sensitivity table, MNIST
-rows). The same values come out of the stored curves with :mod:`tetera.logs`.
+rows). The same values come out of the stored curves with :mod:`tetera.epochs`.
 """
 
 import gzip
@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 from published import matches_printed
 
-from tetera import logs
+from tetera import epochs
 from tetera.metric import Metric
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -38,13 +38,13 @@ def curves() -> pd.DataFrame:
     """The deposited curves of the main runs, read through a JSON Lines file like the deposit."""
     with gzip.open(DATA / "mnist06_curves.jsonl.gz", "rt", encoding="utf-8") as handle:
         assert all("test_accuracy" in json.loads(line) for line in handle)
-    table = logs.read_curves(DATA / "mnist06_curves.jsonl.gz", run_id="trial_id")
+    table = epochs.read_curves(DATA / "mnist06_curves.jsonl.gz", run_id="trial_id")
     renamed: pd.DataFrame = table.rename(columns={"model": "condition"})
     return renamed
 
 
 def test_selected_against_last_epoch(curves: pd.DataFrame) -> None:
-    table = logs.selection_gap(curves, "test_accuracy", ACC)
+    table = epochs.selection_gap(curves, "test_accuracy", ACC)
     assert (table["mean_epochs_after"] == 10).all()
     for model, (runs, selected, last, mean, median, _) in SENSITIVITY_06.items():
         row = table.loc[model]
@@ -56,9 +56,9 @@ def test_selected_against_last_epoch(curves: pd.DataFrame) -> None:
 
 
 def test_patience_seven_against_ten(curves: pd.DataFrame) -> None:
-    ten = logs.emulate_early_stopping(curves, "test_accuracy", ACC, 10, value="test_accuracy")
+    ten = epochs.emulate_early_stopping(curves, "test_accuracy", ACC, 10, value="test_accuracy")
     assert ten["stopped"].all()
-    seven = logs.emulate_early_stopping(curves, "test_accuracy", ACC, 7, value="test_accuracy")
+    seven = epochs.emulate_early_stopping(curves, "test_accuracy", ACC, 7, value="test_accuracy")
     model = curves.groupby("run_id")["condition"].first()
     change = 100 * (
         seven.groupby(seven["run_id"].map(model))["value"].mean()

@@ -25,8 +25,8 @@ from tetera import (
     components,
     defaults,
     describe,
+    epochs,
     io,
-    logs,
     planning,
     ranking,
     reproducibility,
@@ -56,7 +56,7 @@ def messages(caplog: pytest.LogCaptureFixture, module: str, level: int = INFO) -
 
 
 def _curves() -> pd.DataFrame:
-    """Two runs of four epochs with a validation and a test column, as in ``test_logs``."""
+    """Two runs of four epochs with a validation and a test column, as in ``test_epochs``."""
     table: pd.DataFrame = pd.DataFrame(
         {
             "run_id": ["a"] * 4 + ["b"] * 4,
@@ -398,7 +398,7 @@ def test_unit_and_item_contrasts_log_what_they_keep(caplog: pytest.LogCaptureFix
     ]
 
 
-# logs
+# epochs
 
 
 def test_read_curves_logs_what_it_read_and_from_where(
@@ -407,9 +407,9 @@ def test_read_curves_logs_what_it_read_and_from_where(
     caplog.set_level(logging.DEBUG, logger="tetera")
     path = tmp_path / "curves.csv"
     path.write_text("run,ep,acc\n2,1,0.3\n1,2,0.2\n1,1,0.1\n", encoding="utf-8")
-    logs.read_curves(_curves())
-    logs.read_curves(path, run_id="run", epoch="ep")
-    assert messages(caplog, "logs") == [
+    epochs.read_curves(_curves())
+    epochs.read_curves(path, run_id="run", epoch="ep")
+    assert messages(caplog, "epochs") == [
         (
             "read 2 runs, 8 epochs in all, from a data frame; columns: "
             "['run_id', 'epoch', 'val', 'test', 'loss', 'condition', 'seed']"
@@ -417,12 +417,12 @@ def test_read_curves_logs_what_it_read_and_from_where(
         f"read 2 runs, 3 epochs in all, from {path}; columns: ['run_id', 'epoch', 'acc']",
     ]
     lists = pd.DataFrame({"trial_id": [7, 8], "acc": [[0.9, 0.95], [0.8, 0.85]]})
-    logs.read_curves(lists, run_id="trial_id")
-    assert messages(caplog, "logs", DEBUG) == [
+    epochs.read_curves(lists, run_id="trial_id")
+    assert messages(caplog, "epochs", DEBUG) == [
         "one list per metric in each of 2 runs: ['acc']; epochs numbered from 1"
     ]
-    logs.read_curves(lists, run_id="trial_id")
-    assert messages(caplog, "logs") == [
+    epochs.read_curves(lists, run_id="trial_id")
+    assert messages(caplog, "epochs") == [
         "read 2 runs, 4 epochs in all, from a data frame; columns: ['run_id', 'epoch', 'acc']"
     ]
 
@@ -446,16 +446,16 @@ def test_readers_log_one_line_per_file_and_read_many_one_for_the_stack(
         {"epoch": 2.0, "eval_acc": 0.6},
     ]
     state.write_text(json.dumps({"log_history": history}), encoding="utf-8")
-    logs.read_lightning_csv(lightning)
-    logs.read_hf_trainer_state(state)
-    assert messages(caplog, "logs", DEBUG) == [
+    epochs.read_lightning_csv(lightning)
+    epochs.read_hf_trainer_state(state)
+    assert messages(caplog, "epochs", DEBUG) == [
         "merged 4 logged rows into 2 epochs",
         "merged 4 logged entries into 2 epochs",
     ]
-    logs.read_lightning_csv(lightning)
-    logs.read_hf_trainer_state(state)
+    epochs.read_lightning_csv(lightning)
+    epochs.read_hf_trainer_state(state)
     # One line for the file each reader read, none for the table it builds from it.
-    assert messages(caplog, "logs") == [
+    assert messages(caplog, "epochs") == [
         (
             f"read 1 run, 2 epochs in all, from {lightning}; columns: "
             "['run_id', 'epoch', 'train_loss', 'val_acc']"
@@ -471,8 +471,8 @@ def test_readers_log_one_line_per_file_and_read_many_one_for_the_stack(
         keras.parent.mkdir()
         keras.write_text("epoch,acc,loss\n0,0.5,1.0\n1,0.6,0.8\n2,0.7,0.7\n", encoding="utf-8")
         paths.append(keras)
-    logs.read_many(paths, logs.read_keras_csv, meta=lambda p: {"seed": int(p.parent.name[-1])})
-    stacked = records(caplog, "logs")
+    epochs.read_many(paths, epochs.read_keras_csv, meta=lambda p: {"seed": int(p.parent.name[-1])})
+    stacked = records(caplog, "epochs")
     # Read one by one, each file is a line; stacked, the files are the detail of one line.
     summary = (
         "stacked 2 runs from 2 paths read with read_keras_csv; columns: "
@@ -483,8 +483,8 @@ def test_readers_log_one_line_per_file_and_read_many_one_for_the_stack(
         f"read 1 run, 3 epochs in all, from {keras}; columns: ['run_id', 'epoch', 'acc', 'loss']"
         for keras in paths
     ]
-    logs.read_keras_csv(paths[0])
-    assert messages(caplog, "logs") == [
+    epochs.read_keras_csv(paths[0])
+    assert messages(caplog, "epochs") == [
         f"read 1 run, 3 epochs in all, from {paths[0]}; columns: ['run_id', 'epoch', 'acc', 'loss']"
     ]
 
@@ -494,10 +494,10 @@ def test_reading_rules_log_the_rule_and_how_many_runs_it_moved(
 ) -> None:
     caplog.set_level(logging.DEBUG, logger="tetera")
     curves = _curves()
-    logs.read_epoch(curves, "test")
-    logs.read_epoch(curves, "test", rule=2)
-    logs.read_epoch(curves, "test", rule="best", select_on="val", select_metric=ACCURACY)
-    assert messages(caplog, "logs") == [
+    epochs.read_epoch(curves, "test")
+    epochs.read_epoch(curves, "test", rule=2)
+    epochs.read_epoch(curves, "test", rule="best", select_on="val", select_metric=ACCURACY)
+    assert messages(caplog, "epochs") == [
         (
             "read 2 runs of 'test' at one epoch each: rule=last, select_on=None, "
             "higher_is_better=None; 0 read before their last epoch; per-run columns: ['condition', "
@@ -515,8 +515,8 @@ def test_reading_rules_log_the_rule_and_how_many_runs_it_moved(
         ),
     ]
     # Both runs peak at epoch 2 of 4, so neither is read at its last epoch.
-    logs.selection_gap(curves, "val", ACCURACY, by=None)
-    assert messages(caplog, "logs") == [
+    epochs.selection_gap(curves, "val", ACCURACY, by=None)
+    assert messages(caplog, "epochs") == [
         (
             "read 2 runs of 'val' at one epoch each: rule=best, select_on='val', "
             "higher_is_better=True; 2 read before their last epoch; per-run columns: "
@@ -528,9 +528,9 @@ def test_reading_rules_log_the_rule_and_how_many_runs_it_moved(
         ),
     ]
     # With a patience of 1 both runs stop at epoch 3; with 5 neither stops.
-    logs.emulate_early_stopping(curves, "val", ACCURACY, 1, value="test")
-    logs.emulate_early_stopping(curves, "val", ACCURACY, 5, min_delta=0.01)
-    assert messages(caplog, "logs") == [
+    epochs.emulate_early_stopping(curves, "val", ACCURACY, 1, value="test")
+    epochs.emulate_early_stopping(curves, "val", ACCURACY, 5, min_delta=0.01)
+    assert messages(caplog, "epochs") == [
         (
             "early stopping replayed on 2 runs: monitor 'val', patience 1, min_delta 0; 2 stop "
             "before their curve ends"

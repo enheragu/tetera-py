@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tetera import logs
+from tetera import epochs
 from tetera.metric import Metric
 
 ACC = Metric("accuracy", higher_is_better=True, bounds=(0.0, 1.0))
@@ -39,7 +39,7 @@ def test_read_curves_long_csv(tmp_path: Path) -> None:
     pd.DataFrame({"run": [2, 1, 1], "ep": [1, 2, 1], "acc": [0.3, 0.2, 0.1]}).to_csv(
         path, index=False
     )
-    curves = logs.read_curves(path, run_id="run", epoch="ep")
+    curves = epochs.read_curves(path, run_id="run", epoch="ep")
     assert list(curves.columns) == ["run_id", "epoch", "acc"]
     assert curves[["run_id", "epoch"]].to_numpy().tolist() == [[1, 1], [1, 2], [2, 1]]
 
@@ -58,7 +58,7 @@ def test_read_curves_json_lines_with_lists(tmp_path: Path, name: str) -> None:
             handle.write(text)
     else:
         path.write_text(text, encoding="utf-8")
-    curves = logs.read_curves(path, run_id="trial_id")
+    curves = epochs.read_curves(path, run_id="trial_id")
     assert curves["epoch"].tolist() == [1, 2, 1, 2, 3]
     assert curves["model"].tolist() == ["A", "A", "B", "B", "B"]
     assert curves["acc"].dtype == float
@@ -66,84 +66,84 @@ def test_read_curves_json_lines_with_lists(tmp_path: Path, name: str) -> None:
 
 def test_read_curves_errors(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="no column 'run_id'"):
-        logs.read_curves(pd.DataFrame({"epoch": [1], "acc": [0.5]}))
+        epochs.read_curves(pd.DataFrame({"epoch": [1], "acc": [0.5]}))
     with pytest.raises(ValueError, match="differ in length"):
-        logs.read_curves(pd.DataFrame({"run_id": [1], "a": [[1.0, 2.0]], "b": [[1.0]]}))
+        epochs.read_curves(pd.DataFrame({"run_id": [1], "a": [[1.0, 2.0]], "b": [[1.0]]}))
     with pytest.raises(ValueError, match="repeats an epoch"):
-        logs.read_curves(pd.DataFrame({"run_id": [1, 1], "epoch": [1, 1], "a": [0.1, 0.2]}))
+        epochs.read_curves(pd.DataFrame({"run_id": [1, 1], "epoch": [1, 1], "a": [0.1, 0.2]}))
     with pytest.raises(ValueError, match="neither an epoch column"):
-        logs.read_curves(pd.DataFrame({"run_id": [1], "a": [0.1]}))
+        epochs.read_curves(pd.DataFrame({"run_id": [1], "a": [0.1]}))
     other = tmp_path / "curves.txt"
     other.write_text("x", encoding="utf-8")
     with pytest.raises(ValueError, match="cannot read"):
-        logs.read_curves(other)
+        epochs.read_curves(other)
 
 
 def test_read_epoch_rules() -> None:
     curves = _curves()
-    last = logs.read_epoch(curves, "test")
+    last = epochs.read_epoch(curves, "test")
     assert last["epoch"].tolist() == [4, 3]
     assert last["value"].tolist() == pytest.approx([0.62, 0.52])
     assert last["condition"].tolist() == ["x", "y"]
     assert last["seed"].tolist() == [1, 2]
     assert "loss" not in last.columns
-    fixed = logs.read_epoch(curves, "test", rule=2)
+    fixed = epochs.read_epoch(curves, "test", rule=2)
     assert fixed["value"].tolist() == pytest.approx([0.65, 0.55])
-    best = logs.read_epoch(curves, "test", rule="best", select_on="val", select_metric=ACC)
+    best = epochs.read_epoch(curves, "test", rule="best", select_on="val", select_metric=ACC)
     assert best["epoch"].tolist() == [2, 2]
     assert best["value"].tolist() == pytest.approx([0.65, 0.55])
-    on_loss = logs.read_epoch(curves, "test", rule="best", select_on="loss", select_metric=LOSS)
+    on_loss = epochs.read_epoch(curves, "test", rule="best", select_on="loss", select_metric=LOSS)
     assert on_loss["epoch"].tolist() == [2, 3]
 
 
 def test_read_epoch_errors() -> None:
     curves = _curves()
     with pytest.raises(ValueError, match="no column 'missing'"):
-        logs.read_epoch(curves, "missing")
+        epochs.read_epoch(curves, "missing")
     with pytest.raises(ValueError, match="needs select_metric"):
-        logs.read_epoch(curves, "test", rule="best")
+        epochs.read_epoch(curves, "test", rule="best")
     with pytest.raises(ValueError, match="has no epoch 9"):
-        logs.read_epoch(curves, "test", rule=9)
+        epochs.read_epoch(curves, "test", rule=9)
     empty = curves.assign(test=np.nan)
     with pytest.raises(ValueError, match="never logged 'test'"):
-        logs.read_epoch(empty, "test")
+        epochs.read_epoch(empty, "test")
     no_selector = curves.assign(val=np.nan)
     with pytest.raises(ValueError, match="never logged 'val'"):
-        logs.read_epoch(no_selector, "test", rule="best", select_on="val", select_metric=ACC)
+        epochs.read_epoch(no_selector, "test", rule="best", select_on="val", select_metric=ACC)
 
 
 def test_selection_gap() -> None:
     curves = _curves()
-    table = logs.selection_gap(curves, "test", ACC)
+    table = epochs.selection_gap(curves, "test", ACC)
     assert list(table.index) == ["x", "y"]
     assert table.loc["x", "mean_gap"] == pytest.approx(0.8 - 0.62)
     assert table.loc["x", "mean_epochs_after"] == 1
     assert table.loc["y", "mean_gap"] == pytest.approx(0.55 - 0.52)
-    overall = logs.selection_gap(curves, "loss", LOSS, by=None)
+    overall = epochs.selection_gap(curves, "loss", LOSS, by=None)
     assert overall.loc["all", "n_runs"] == 2
     assert overall.loc["all", "mean_gap"] == pytest.approx(((0.95 - 0.8) + (0.9 - 0.9)) / 2)
     with pytest.raises(ValueError, match="no per-run column 'machine'"):
-        logs.selection_gap(curves, "test", ACC, by="machine")
+        epochs.selection_gap(curves, "test", ACC, by="machine")
 
 
 def test_emulate_early_stopping() -> None:
     curves = _curves()
-    two = logs.emulate_early_stopping(curves, "val", ACC, 2, value="test")
+    two = epochs.emulate_early_stopping(curves, "val", ACC, 2, value="test")
     assert two["best_epoch"].tolist() == [2, 2]
     assert two["stop_epoch"].tolist() == [4, 4]
     assert two["stopped"].tolist() == [True, True]
     assert two["value"].tolist() == pytest.approx([0.65, 0.55])
-    patient = logs.emulate_early_stopping(curves, "loss", LOSS, 5)
+    patient = epochs.emulate_early_stopping(curves, "loss", LOSS, 5)
     assert patient["stopped"].tolist() == [False, False]
     assert patient["best_epoch"].tolist() == [2, 4]
     assert "value" not in patient.columns
-    strict = logs.emulate_early_stopping(curves, "val", ACC, 1, min_delta=0.25)
+    strict = epochs.emulate_early_stopping(curves, "val", ACC, 1, min_delta=0.25)
     assert strict["best_epoch"].tolist() == [1, 1]
     assert strict["stop_epoch"].tolist() == [2, 2]
     with pytest.raises(ValueError, match="at least 1"):
-        logs.emulate_early_stopping(curves, "val", ACC, 0)
+        epochs.emulate_early_stopping(curves, "val", ACC, 0)
     with pytest.raises(ValueError, match="never logged 'val'"):
-        logs.emulate_early_stopping(curves.assign(val=np.nan), "val", ACC, 2)
+        epochs.emulate_early_stopping(curves.assign(val=np.nan), "val", ACC, 2)
 
 
 def test_read_keras_csv(tmp_path: Path) -> None:
@@ -152,10 +152,10 @@ def test_read_keras_csv(tmp_path: Path) -> None:
     pd.DataFrame({"epoch": [0, 1], "accuracy": [0.8, 0.9], "val_accuracy": [0.7, 0.75]}).to_csv(
         folder / "training.log", index=False
     )
-    curves = logs.read_keras_csv(folder / "training.log")
+    curves = epochs.read_keras_csv(folder / "training.log")
     assert curves["run_id"].unique().tolist() == ["run1"]
     assert curves["epoch"].tolist() == [0, 1]
-    named = logs.read_keras_csv(folder / "training.log", run_id=5)
+    named = epochs.read_keras_csv(folder / "training.log", run_id=5)
     assert named["run_id"].unique().tolist() == [5]
 
 
@@ -170,7 +170,7 @@ def test_read_lightning_csv(tmp_path: Path) -> None:
             "val_acc": [np.nan, 0.5, np.nan, 0.6],
         }
     ).to_csv(path, index=False)
-    curves = logs.read_lightning_csv(path)
+    curves = epochs.read_lightning_csv(path)
     assert "step" not in curves.columns
     assert curves["run_id"].unique().tolist() == ["version_0"]
     assert curves["train_loss"].tolist() == [1.0, 0.8]
@@ -186,7 +186,7 @@ def test_read_hf_trainer_state(tmp_path: Path) -> None:
         {"epoch": 1.0, "eval_loss": 0.9, "eval_accuracy": 0.7, "step": 10},
     ]
     path.write_text(json.dumps({"log_history": history}), encoding="utf-8")
-    curves = logs.read_hf_trainer_state(path)
+    curves = epochs.read_hf_trainer_state(path)
     assert curves["epoch"].tolist() == [0.5, 1.0]
     assert curves.loc[curves["epoch"] == 1.0, "eval_accuracy"].item() == 0.7
     assert curves.loc[curves["epoch"] == 1.0, "loss"].item() == 0.8
@@ -195,7 +195,7 @@ def test_read_hf_trainer_state(tmp_path: Path) -> None:
 def _ultralytics_run(folder: Path, *, padded: bool, args: str | None) -> None:
     """Write a results.csv in the 8.0 (padded, no time) or the 8.4 (with time) layout."""
     folder.mkdir()
-    names = ["epoch", "train/box_loss", *logs.ULTRALYTICS_BOX_METRICS]
+    names = ["epoch", "train/box_loss", *epochs.ULTRALYTICS_BOX_METRICS]
     rows = [[1, 1.5, 0.5, 0.4, 0.3, 0.2], [2, 1.2, 0.6, 0.5, 0.4, 0.3]]
     if not padded:
         names.insert(1, "time")
@@ -209,36 +209,36 @@ def _ultralytics_run(folder: Path, *, padded: bool, args: str | None) -> None:
 
 def test_read_ultralytics(tmp_path: Path) -> None:
     _ultralytics_run(tmp_path / "old", padded=True, args="seed: 7\ndeterministic: true\n")
-    old = logs.read_ultralytics(tmp_path / "old", fitness_weights=logs.ULTRALYTICS_FITNESS_V8_0)
+    old = epochs.read_ultralytics(tmp_path / "old", fitness_weights=epochs.ULTRALYTICS_FITNESS_V8_0)
     assert old["run_id"].unique().tolist() == ["old"]
     assert old["seed"].tolist() == [7, 7]
     assert old["fitness"].tolist() == pytest.approx([0.1 * 0.3 + 0.9 * 0.2, 0.1 * 0.4 + 0.9 * 0.3])
     assert "metrics/mAP50(B)" in old.columns
     _ultralytics_run(tmp_path / "new", padded=False, args=None)
-    new = logs.read_ultralytics(
-        tmp_path / "new", run_id="r", fitness_weights=logs.ULTRALYTICS_FITNESS_V8_4
+    new = epochs.read_ultralytics(
+        tmp_path / "new", run_id="r", fitness_weights=epochs.ULTRALYTICS_FITNESS_V8_4
     )
     assert "seed" not in new.columns
     assert new["fitness"].tolist() == pytest.approx([0.2, 0.3])
     assert new["time"].tolist() == [10.0, 20.0]
     _ultralytics_run(tmp_path / "empty_args", padded=False, args="")
-    assert logs.read_ultralytics(tmp_path / "empty_args")["seed"].isna().all()
+    assert epochs.read_ultralytics(tmp_path / "empty_args")["seed"].isna().all()
     with pytest.raises(ValueError, match="one weight for each"):
-        logs.read_ultralytics(tmp_path / "new", fitness_weights=(1.0,))
+        epochs.read_ultralytics(tmp_path / "new", fitness_weights=(1.0,))
     (tmp_path / "bare").mkdir()
     pd.DataFrame({"epoch": [1], "train/box_loss": [1.0]}).to_csv(
         tmp_path / "bare" / "results.csv", index=False
     )
     with pytest.raises(ValueError, match="no column 'metrics/precision"):
-        logs.read_ultralytics(tmp_path / "bare", fitness_weights=logs.ULTRALYTICS_FITNESS_V8_4)
+        epochs.read_ultralytics(tmp_path / "bare", fitness_weights=epochs.ULTRALYTICS_FITNESS_V8_4)
 
 
 def test_read_ultralytics_without_yaml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _ultralytics_run(tmp_path / "run", padded=False, args="seed: 1\n")
     monkeypatch.setitem(sys.modules, "yaml", None)
     with pytest.raises(ImportError, match=r"tetera\[yaml\]"):
-        logs.read_ultralytics(tmp_path / "run")
-    assert "seed" not in logs.read_ultralytics(tmp_path / "run", args=()).columns
+        epochs.read_ultralytics(tmp_path / "run")
+    assert "seed" not in epochs.read_ultralytics(tmp_path / "run", args=()).columns
 
 
 class _Accumulator:
@@ -269,17 +269,17 @@ def test_read_tensorboard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setitem(
         sys.modules, "tensorboard.backend.event_processing.event_accumulator", module
     )
-    curves = logs.read_tensorboard(tmp_path / "run_a")
+    curves = epochs.read_tensorboard(tmp_path / "run_a")
     assert curves["run_id"].unique().tolist() == ["run_a"]
     assert curves["epoch"].tolist() == [0, 1, 2]
     assert curves["val/acc"].tolist() == pytest.approx([0.5, 0.6, 0.7])
-    one = logs.read_tensorboard(tmp_path / "run_a", tags=["val/loss"], run_id="r")
+    one = epochs.read_tensorboard(tmp_path / "run_a", tags=["val/loss"], run_id="r")
     assert list(one.columns) == ["run_id", "epoch", "val/loss"]
     with pytest.raises(ValueError, match="no scalar tag 'val/f1'"):
-        logs.read_tensorboard(tmp_path, tags=["val/f1"])
+        epochs.read_tensorboard(tmp_path, tags=["val/f1"])
     monkeypatch.setitem(sys.modules, "tensorboard.backend.event_processing.event_accumulator", None)
     with pytest.raises(ImportError, match=r"tetera\[tensorboard\]"):
-        logs.read_tensorboard(tmp_path)
+        epochs.read_tensorboard(tmp_path)
 
 
 class _Page(list[Any]):
@@ -318,14 +318,14 @@ def test_read_mlflow(monkeypatch: pytest.MonkeyPatch) -> None:
     module = ModuleType("tracking")
     module.MlflowClient = _MlflowClient  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "mlflow.tracking", module)
-    curves = logs.read_mlflow("demo", ["val_acc"], params=("seed", "lr", "missing"))
+    curves = epochs.read_mlflow("demo", ["val_acc"], params=("seed", "lr", "missing"))
     assert curves["run_id"].unique().tolist() == ["r1", "r2"]
     assert curves.groupby("run_id")["seed"].first().tolist() == [3, "x1"]
     assert curves["lr"].unique().tolist() == [0.1]
     assert curves["missing"].isna().all()
     assert curves["val_acc"].tolist()[:3] == pytest.approx([0.5, 0.6, 0.7])
     with pytest.raises(ValueError, match="no MLflow experiment named 'other'"):
-        logs.read_mlflow("other", ["val_acc"])
+        epochs.read_mlflow("other", ["val_acc"])
 
 
 class _WandbRun:
@@ -348,14 +348,14 @@ class _WandbApi:
 
 
 def test_read_wandb(monkeypatch: pytest.MonkeyPatch) -> None:
-    curves = logs.read_wandb("team/project", ["val_acc"], api=_WandbApi())
+    curves = epochs.read_wandb("team/project", ["val_acc"], api=_WandbApi())
     assert curves["run_id"].unique().tolist() == ["w1", "w2"]
     assert curves.groupby("run_id")["seed"].first().tolist() == [1, 2]
     assert curves["epoch"].tolist() == [0, 1, 0, 1]
     module = ModuleType("wandb")
     module.Api = _WandbApi  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "wandb", module)
-    filtered = logs.read_wandb("team/project", ["val_acc"], filters={"state": "finished"})
+    filtered = epochs.read_wandb("team/project", ["val_acc"], filters={"state": "finished"})
     assert filtered["run_id"].unique().tolist() == ["w3"]
 
 
@@ -368,14 +368,14 @@ def test_read_many(tmp_path: Path) -> None:
             folder / "log.csv", index=False
         )
         paths.append(folder / "log.csv")
-    curves = logs.read_many(
+    curves = epochs.read_many(
         paths,
-        logs.read_keras_csv,
+        epochs.read_keras_csv,
         meta=lambda p: {"condition": "cnn", "seed": int(p.parent.name[-1])},
     )
     assert curves["run_id"].unique().tolist() == ["cnn_seed1", "cnn_seed2"]
     assert curves["seed"].tolist() == [1, 1, 2, 2]
-    plain = logs.read_many(paths, logs.read_keras_csv)
+    plain = epochs.read_many(paths, epochs.read_keras_csv)
     assert "condition" not in plain.columns
     with pytest.raises(ValueError, match="no runs were found"):
-        logs.read_many([], logs.read_keras_csv)
+        epochs.read_many([], epochs.read_keras_csv)

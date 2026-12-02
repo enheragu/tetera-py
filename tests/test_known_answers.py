@@ -26,9 +26,9 @@ from tetera import (
     components,
     describe,
     environment,
+    epochs,
     families,
     io,
-    logs,
     planning,
     ranking,
     report,
@@ -222,7 +222,7 @@ def test_paired_joins_the_conditions_by_seed_and_groups_keep_their_order() -> No
     assert groups["z"].tolist() == [0.3, 0.1, 0.2]
 
 
-# --- logs -------------------------------------------------------------------------------------------
+# --- epochs -----------------------------------------------------------------------------------------
 
 
 def test_early_stopping_when_the_first_epoch_is_the_best() -> None:
@@ -235,11 +235,11 @@ def test_early_stopping_when_the_first_epoch_is_the_best() -> None:
             "test": [0.1, 0.2, 0.3, 0.4, 0.5],
         }
     )
-    (row,) = logs.emulate_early_stopping(curves, "val_loss", LOSS, 2, value="test").to_dict(
+    (row,) = epochs.emulate_early_stopping(curves, "val_loss", LOSS, 2, value="test").to_dict(
         "records"
     )
     assert (row["best_epoch"], row["stop_epoch"], row["stopped"], row["value"]) == (1, 3, True, 0.1)
-    (patient,) = logs.emulate_early_stopping(curves, "val_loss", LOSS, 5).to_dict("records")
+    (patient,) = epochs.emulate_early_stopping(curves, "val_loss", LOSS, 5).to_dict("records")
     assert (patient["best_epoch"], patient["stop_epoch"], patient["stopped"]) == (1, 5, False)
 
 
@@ -261,7 +261,7 @@ class _WandbApi:
 
 
 def test_read_wandb_keeps_the_epochs_that_only_some_metrics_log() -> None:
-    curves = logs.read_wandb("team/project", ["val_acc", "test_acc"], api=_WandbApi())
+    curves = epochs.read_wandb("team/project", ["val_acc", "test_acc"], api=_WandbApi())
     assert curves["epoch"].tolist() == [0, 1, 2]
     assert curves["val_acc"].tolist() == pytest.approx([0.5, 0.6, 0.7])
     assert curves["test_acc"].isna().tolist() == [True, True, False]
@@ -453,11 +453,11 @@ def test_mcnemar_needs_both_conditions_scored_as_right_or_wrong() -> None:
 
 
 def test_read_wandb_returns_only_the_columns_it_documents() -> None:
-    curves = logs.read_wandb("team/project", ["val_acc", "test_acc"], api=_WandbApi())
+    curves = epochs.read_wandb("team/project", ["val_acc", "test_acc"], api=_WandbApi())
     # The seed of the run configuration is read by default.
     assert curves.columns.tolist() == ["run_id", "epoch", "val_acc", "test_acc", "run_name", "seed"]
     assert curves["seed"].tolist() == [1, 1, 1]
-    bare = logs.read_wandb("team/project", ["val_acc"], config=(), api=_WandbApi())
+    bare = epochs.read_wandb("team/project", ["val_acc"], config=(), api=_WandbApi())
     assert bare.columns.tolist() == ["run_id", "epoch", "val_acc", "run_name"]
 
 

@@ -1,4 +1,4 @@
-"""Training logs: per-epoch curves, the epoch each run is read at, and readers for common loggers.
+"""The epoch each run is read at: per-epoch curves, the reading rule, and readers of training logs.
 
 The result of a run depends on the epoch it is read at, and choosing that epoch on the test set
 makes the result optimistic (:func:`tetera.checks.check_selection` flags it). This module reads

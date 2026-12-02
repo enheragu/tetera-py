@@ -20,7 +20,11 @@ _DATA_FIXTURES = {
     "gpu06_runs",
     "mnist06_ablation",
 }
-_DATA_TESTS = {"test_regression_logs.py", "test_seeding.py::test_seed_pools_of_study_08"}
+_DATA_TESTS = {
+    "test_examples.py",
+    "test_regression_epochs.py",
+    "test_seeding.py::test_seed_pools_of_study_08",
+}
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

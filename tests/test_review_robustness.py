@@ -22,8 +22,8 @@ from tetera import (
     components,
     describe,
     environment,
+    epochs,
     io,
-    logs,
     planning,
     report,
     seeding,
@@ -260,12 +260,12 @@ def test_read_many_names_runs_by_path_and_rejects_repeated_names(tmp_path: Path)
         (folder / "metrics.csv").write_text("epoch,step,val_acc\n0,10,0.5\n1,20,0.6\n")
         paths.append(folder / "metrics.csv")
     with pytest.raises(ValueError, match="both named 'version_0'"):
-        logs.read_many(paths, logs.read_lightning_csv)
-    curves = logs.read_many(paths, logs.read_lightning_csv, run_id=lambda p: p.parts[-4])
+        epochs.read_many(paths, epochs.read_lightning_csv)
+    curves = epochs.read_many(paths, epochs.read_lightning_csv, run_id=lambda p: p.parts[-4])
     assert sorted(curves["run_id"].unique()) == ["exp1", "exp2"]
     with pytest.raises(TypeError, match="function of the path"):
-        logs.read_many(paths, logs.read_lightning_csv, run_id="x")  # type: ignore[arg-type]
-    read = logs.read_epoch(curves, "val_acc")
+        epochs.read_many(paths, epochs.read_lightning_csv, run_id="x")  # type: ignore[arg-type]
+    read = epochs.read_epoch(curves, "val_acc")
     assert read["epoch"].dtype == curves["epoch"].dtype
 
 

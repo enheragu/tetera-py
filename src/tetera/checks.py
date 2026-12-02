@@ -201,9 +201,11 @@ def check_duplicated_seeds(
         Finding(
             "duplicated_seeds",
             "warning",
-            f"{result.n_duplicated} runs repeat a seed of their condition; repeated seeds count one "
-            "draw of the training randomness twice. Consider drawing the seeds from a pool without "
-            "repeats and replacing the repeated runs.",
+            f"{count(result.n_duplicated, 'run')} "
+            f"{'repeats a seed of its' if result.n_duplicated == 1 else 'repeat a seed of their'} "
+            "condition, and a "
+            "repeated seed counts one draw of the training randomness twice. Consider drawing the "
+            "seeds from a pool without repeats and replacing the repeated runs.",
             "seeds",
             {"duplicates": {k: list(v) for k, v in result.duplicates.items()}},
         )
@@ -248,7 +250,8 @@ def check_seed_streams(
                 "seed_streams",
                 "warning",
                 "The variance is attributed to the initialization or the data order, but both come "
-                "from one stream. Consider seeding the data loader with its own generator first.",
+                "from one stream. Consider seeding the data loader with its own generator before "
+                "attributing the variance.",
                 "seeds",
             )
         ]
@@ -295,8 +298,8 @@ def check_selection(protocol: Mapping[str, object]) -> list[Finding]:
                 "selection",
                 "error",
                 "The test set guides the choice of the epoch or model, which makes the reported "
-                "results optimistic. Consider selecting on training or validation data, and giving "
-                "also a reading without that selection.",
+                "results optimistic. Consider selecting on training or validation data, and also "
+                "reporting the results without that selection.",
                 "selection",
             )
         ]
@@ -357,10 +360,9 @@ def check_runs_for_difference(
             "runs_for_difference",
             "warning",
             f"The difference of means ({observed:.4g}) is not separated with {n_runs} runs per "
-            f"condition, which resolve a difference of {resolvable:.4g} with power {power} when "
-            "both conditions have their pooled spread. "
-            "Consider reporting it as not separated, and fixing a larger number of runs before "
-            "comparing in the next experiment.",
+            f"condition. With the pooled spread of both conditions, that number of runs resolves a "
+            f"difference of {resolvable:.4g} with power {power}. Consider reporting it as not "
+            "separated, and fixing a larger number of runs before comparing in the next experiment.",
             "n_fixed",
             {"observed": observed, "resolvable": resolvable, "n_runs": n_runs},
         )
@@ -445,7 +447,8 @@ def check_unresolved_pairs(
             "information",
             f"{count(len(unresolved), 'adjacent pair')} would come out reversed in at least "
             f"{threshold:.0%} of comparisons with {count(n_runs, 'run')} per condition. Consider "
-            "reporting their order as unresolved at that number of runs.",
+            f"reporting {'its' if len(unresolved) == 1 else 'their'} order as unresolved at that "
+            "number of runs.",
             "summary",
             {"pairs": unresolved},
         )
@@ -527,7 +530,7 @@ def check_variance_homogeneity(
             f"{p_value:.3g}): the largest SD, in {largest!r}, {contrast}. Tukey's comparisons "
             "and the classical ANOVA assume a common spread. Consider Welch's ANOVA "
             "(one_way_anova) and the Games-Howell comparisons (games_howell), which do not, or "
-            "analyzing separately the conditions of similar spread.",
+            "analyzing the conditions of similar spread separately.",
             "ablation",
             {
                 "p_value": p_value,
@@ -600,7 +603,7 @@ def check_family(
                 "family",
                 "information",
                 "The runs have too little spread to check a family: fewer than 3 runs in groups "
-                "that vary. Deterministic runs need no family; otherwise, consider more runs.",
+                "that vary. Runs that are all identical need no family; otherwise, consider more runs.",
                 "family",
                 {"runs_with_spread": int(with_spread.size), "not_run": True},
             )
@@ -642,7 +645,7 @@ def check_family(
                     "family",
                     "warning",
                     f"The fitted {declared} quantile covers {chosen.coverage:.1%} of the runs, "
-                    f"against {report.expected_share:.0%} expected. Consider another family, or "
+                    f"compared with {report.expected_share:.0%} expected. Consider another family, or "
                     "reporting the empirical quantile with the number of runs.",
                     "family",
                     {"coverage": chosen.coverage, "expected": report.expected_share},
@@ -694,12 +697,12 @@ def _family_resolution(
             Finding(
                 "family_resolution",
                 "warning" if moves else "information",
-                f"With the {count(result.n_runs, 'run')}{where}, the runs tell apart the shapes "
-                f"{' | '.join(', '.join(g) for g in result.groups)}, and they look unlike "
-                f"samples from the {declared} family but like samples from "
-                f"{', '.join(compatible)}. The fits move the fitted quantile by "
-                f"{result.quantile_gap:.3g}, {'more' if moves else 'less'} than its sampling SD of "
-                f"{noise:.3g}; consider one of those families.",
+                f"With {count(result.n_runs, 'run')}{where}, the likelihood tells apart the shapes "
+                f"{' | '.join(', '.join(g) for g in result.groups)}. The runs look unlike samples "
+                f"from the {declared} family and like samples from {', '.join(compatible)}. The "
+                f"fits move the fitted quantile by {result.quantile_gap:.3g}, "
+                f"{'more' if moves else 'less'} than its sampling error of {noise:.3g}; consider "
+                "one of those families.",
                 "family",
                 _resolution_details({name: result}),
             )
@@ -713,12 +716,14 @@ def _family_resolution(
         named = [n for n in unresolved if n]
         where = f" ({', '.join(named)})" if named else ""
         ratio = max(r.quantile_gap / max(r.quantile_sd.values()) for r in unresolved.values())
+        single = len(unresolved) == 1
         effect = (
-            "In each, the fits move the fitted quantile by less than its sampling error, so the "
-            "choice matters little; consider stating it as a convention."
+            f"{'The' if single else 'In each, the'} fits move the fitted quantile by less than its "
+            "sampling error, so the choice matters little; consider stating it as a convention."
             if ratio <= 1.0
-            else "In some, the fits move the fitted quantile by more than its sampling error; "
-            "consider reporting the quantiles of the shapes that differ, or the empirical one."
+            else f"{'The' if single else 'In some, the'} fits move the fitted quantile by more "
+            "than its sampling error; consider reporting the quantiles of the shapes that differ, "
+            "or the empirical one."
         )
         families = next(iter(unresolved.values())).families
         findings.append(
@@ -726,8 +731,8 @@ def _family_resolution(
                 "family_resolution",
                 "information",
                 f"With {span}, the likelihood cannot tell the candidate families apart "
-                f"({', '.join(families)}) in {count(len(unresolved), 'group')}{where}, so their "
-                f"runs do not settle the family. {effect}",
+                f"({', '.join(families)}) in {count(len(unresolved), 'condition')}{where}, so "
+                f"{'its' if single else 'their'} runs do not settle the family. {effect}",
                 "family",
                 _resolution_details(unresolved),
             )
@@ -958,8 +963,10 @@ def check_selection_rule(
         Finding(
             "selection_rule",
             "error",
-            f"{len(broken)} conditions do not keep their first {n_runs} runs in training order. "
-            "Consider keeping the first runs, which is blind to their results.",
+            f"{count(len(broken), 'condition')} {'does' if len(broken) == 1 else 'do'} not keep "
+            f"{'its' if len(broken) == 1 else 'their'} first {n_runs} runs in training order. "
+            "Consider keeping the first runs in training order, a choice that does not depend on "
+            "their results.",
             "n_fixed",
             {"conditions": broken},
         )

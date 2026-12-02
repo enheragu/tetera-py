@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from scipy import special
 
-from tetera import ablation, checks, components, describe, logs, ranking, report, reproducibility
+from tetera import ablation, checks, components, describe, epochs, ranking, report, reproducibility
 from tetera.compare import compare
 from tetera.metric import Metric
 
@@ -173,19 +173,19 @@ def test_read_epoch_reads_by_epoch_not_by_row_order() -> None:
             "test": [0.7, 0.4, 0.6, 0.65],
         }
     )
-    last = logs.read_epoch(curves, "test")
+    last = epochs.read_epoch(curves, "test")
     assert last.loc[0, "epoch"] == 4
     assert last.loc[0, "value"] == pytest.approx(0.6)
-    best = logs.read_epoch(curves, "test", rule="best", select_on="val", select_metric=ACC)
+    best = epochs.read_epoch(curves, "test", rule="best", select_on="val", select_metric=ACC)
     assert best.loc[0, "epoch"] == 2
-    stopped = logs.emulate_early_stopping(curves, "val", ACC, 1)
+    stopped = epochs.emulate_early_stopping(curves, "val", ACC, 1)
     assert stopped.loc[0, "best_epoch"] == 2
     with pytest.raises(ValueError, match="rule"):
-        logs.read_epoch(curves, "test", rule="final")  # type: ignore[arg-type]
+        epochs.read_epoch(curves, "test", rule="final")  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="rule"):
-        logs.read_epoch(curves, "test", rule=2.5)  # type: ignore[arg-type]
+        epochs.read_epoch(curves, "test", rule=2.5)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="epoch"):
-        logs.read_epoch(curves.drop(columns="epoch"), "test")
+        epochs.read_epoch(curves.drop(columns="epoch"), "test")
 
 
 def test_latex_tables_escape_text_cells_and_every_special() -> None:

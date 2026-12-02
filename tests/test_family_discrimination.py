@@ -138,13 +138,13 @@ def test_the_family_check_says_when_the_runs_cannot_settle_the_family() -> None:
     ]
     assert len(findings) == 1
     assert "do not settle the family" in findings[0].message
-    assert "in 2 groups (a, b)" in findings[0].message
+    assert "in 2 conditions (a, b)" in findings[0].message
     assert "matters little" in findings[0].message
     with_constant = {"a": generator.normal(0.92, 0.009, 30), "flat": np.full(5, 0.9)}
     flat = [
         f for f in checks.check_family(with_constant, ACC, rng=0) if f.check == "family_resolution"
     ]
-    assert "in 1 group (a)" in flat[0].message
+    assert "in 1 condition (a), so its runs" in flat[0].message
     single = checks.check_family(generator.normal(0.92, 0.009, 30), ACC, rng=0)
     assert any("With 30 runs, " in f.message for f in single)
     skewed = {"e": np.exp(generator.normal(0.0, 0.6, 80))}

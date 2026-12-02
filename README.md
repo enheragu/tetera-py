@@ -63,7 +63,7 @@ The library implements, as one reusable toolkit, the methods of two studies, cit
 | Does it taste the same in another kitchen? | Does the result carry over to another machine? | `reproducibility` |
 | Write the recipe down | Independent streams, seed pools and repeated seeds | `seeding` |
 | The tasting sheet | Automated checks of the reporting checklist, and tables in text, Markdown, LaTeX and CSV | `checks`, `report` |
-| Which cup was tasted, and when? | Which epoch is each run read at, and how optimistic is that choice? Reading per-epoch curves from Keras, PyTorch Lightning, Hugging Face, Ultralytics, TensorBoard, MLflow and Weights & Biases | `logs` |
+| Which cup was tasted, and when? | At which epoch is each run reported, and how much does choosing it on the test set inflate the result? Reading per-epoch curves from the training logs of Keras, PyTorch Lightning, Hugging Face, Ultralytics, TensorBoard, MLflow and Weights & Biases | `epochs` |
 | | Reading tables of runs, and recording the environment | `io`, `environment` |
 
 ## 🚀 Installation
@@ -101,6 +101,10 @@ print(f"one run each: the order is wrong {risk.p_switch:.0%} of the time")  # 43
 need = tt.planning.n_runs_for_difference(summary.sd, 0.002)
 print(f"runs per model to resolve 0.002: {need.n_runs}")  # 53
 ```
+
+[examples/](examples/) works through a complete variance-aware evaluation on the per-run results of the two
+studies above: summaries and families, the risk of misranking, comparisons, planning, ablations, sources of the
+variance, transfer between machines, the epoch each run is read at, and the automated checks.
 
 ## 📚 Extra documentation
 

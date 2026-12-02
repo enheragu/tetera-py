@@ -24,7 +24,7 @@ from tetera import (
     compare,
     components,
     describe,
-    logs,
+    epochs,
     planning,
     ranking,
     report,
@@ -595,7 +595,7 @@ def test_resampling_arguments_are_validated(call: object, message: str) -> None:
         call()  # type: ignore[operator]
 
 
-# --- logs: which epoch is read ----------------------------------------------------------------------
+# --- epochs: which epoch is read --------------------------------------------------------------------
 
 LOSS = Metric("loss", higher_is_better=False, bounds=(0.0, None))
 
@@ -616,8 +616,8 @@ def _one_run() -> pd.DataFrame:
 def test_selection_gap_needs_the_orientation_of_the_column_that_selects() -> None:
     """Selecting on a loss with the orientation of the accuracy chose the worst epoch."""
     with pytest.raises(ValueError, match="needs select_metric"):
-        logs.selection_gap(_one_run(), "test_acc", ACC, select_on="val_loss", by=None)
-    gap = logs.selection_gap(
+        epochs.selection_gap(_one_run(), "test_acc", ACC, select_on="val_loss", by=None)
+    gap = epochs.selection_gap(
         _one_run(), "test_acc", ACC, select_on="val_loss", select_metric=LOSS, by=None
     ).iloc[0]
     assert gap["mean_selected"] == pytest.approx(0.80)
@@ -625,7 +625,7 @@ def test_selection_gap_needs_the_orientation_of_the_column_that_selects() -> Non
     assert gap["mean_gap"] == pytest.approx(0.05)
     assert gap["mean_epochs_after"] == 2.0
     # Selecting on the value itself needs nothing else: its best epoch is also epoch 3.
-    own = logs.selection_gap(_one_run(), "test_acc", ACC, by=None).iloc[0]
+    own = epochs.selection_gap(_one_run(), "test_acc", ACC, by=None).iloc[0]
     assert (own["mean_selected"], own["mean_epochs_after"]) == (pytest.approx(0.80), 2.0)
 
 
@@ -639,27 +639,27 @@ def test_read_epoch_keeps_its_own_columns_apart_from_those_of_the_curves() -> No
             "seed": [11, 12, 12],
         }
     )
-    read = logs.read_epoch(curves, "test_acc")
+    read = epochs.read_epoch(curves, "test_acc")
     assert read["value"].tolist() == [0.5, 0.7]
     # The seed is one value per run; the loss of a run of one epoch is not a per-run column.
     assert read["seed"].tolist() == [11, 12]
     assert "train_loss" not in read.columns
     clash = curves.assign(value=[0.8, 0.3, 0.3])
     with pytest.raises(ValueError, match="rename them"):
-        logs.read_epoch(clash, "test_acc")
+        epochs.read_epoch(clash, "test_acc")
     # A column named like that which varies within a run is a metric, and is left alone.
     varying = curves.assign(value=[0.8, 0.3, 0.2])
-    assert logs.read_epoch(varying, "test_acc")["value"].tolist() == [0.5, 0.7]
+    assert epochs.read_epoch(varying, "test_acc")["value"].tolist() == [0.5, 0.7]
     with pytest.raises(ValueError, match="no runs"):
-        logs.read_epoch(curves.iloc[:0], "test_acc")
+        epochs.read_epoch(curves.iloc[:0], "test_acc")
 
 
 def test_a_run_repeated_in_one_list_per_metric_is_an_error() -> None:
     """Two lines with the same run used to be joined into one longer run."""
     lines = pd.DataFrame({"run_id": [1, 1], "seed": [11, 12], "acc": [[0.5, 0.6, 0.7], [0.8, 0.9]]})
     with pytest.raises(ValueError, match="a run repeats"):
-        logs.read_curves(lines)
-    single = logs.read_curves(lines.assign(run_id=[1, 2]))
+        epochs.read_curves(lines)
+    single = epochs.read_curves(lines.assign(run_id=[1, 2]))
     assert single.groupby("run_id")["epoch"].max().tolist() == [3, 2]
 
 
@@ -896,7 +896,7 @@ def test_decimals_of_a_table_are_validated_and_zero_has_no_sign() -> None:
         report.to_latex(frame, bold_best={"loss": ACC})
 
 
-# --- logs: readers that read nothing, or read text where a number was logged ---------------------
+# --- epochs: readers that read nothing, or read text where a number was logged -------------------
 
 
 class _DivergedRun:
@@ -918,16 +918,16 @@ class _DivergedApi:
 
 
 def test_values_that_are_not_finite_in_wandb_are_missing_values() -> None:
-    curves = logs.read_wandb("team/project", ["val_loss"], api=_DivergedApi())
+    curves = epochs.read_wandb("team/project", ["val_loss"], api=_DivergedApi())
     assert curves["val_loss"].dtype == float
     assert curves["val_loss"].isna().tolist() == [False, False, True, True]
-    best = logs.read_epoch(curves, "val_loss", rule="best", select_metric=LOSS)
+    best = epochs.read_epoch(curves, "val_loss", rule="best", select_metric=LOSS)
     assert (best["epoch"].iloc[0], best["value"].iloc[0]) == (1, 0.5)
     # A metric that no run logged is a wrong name, not an empty curve.
     with pytest.raises(ValueError, match="logged \\['val_accuracy'\\]"):
-        logs.read_wandb("team/project", ["val_loss", "val_accuracy"], api=_DivergedApi())
+        epochs.read_wandb("team/project", ["val_loss", "val_accuracy"], api=_DivergedApi())
     with pytest.raises(TypeError, match="metrics must be a collection"):
-        logs.read_wandb("team/project", "val_loss", api=_DivergedApi())
+        epochs.read_wandb("team/project", "val_loss", api=_DivergedApi())
 
 
 class _OneStepClient:
@@ -963,13 +963,13 @@ def test_an_mlflow_curve_logged_at_one_step_is_an_error(monkeypatch: pytest.Monk
     module.MlflowClient = _OneStepClient  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "mlflow.tracking", module)
     with pytest.raises(ValueError, match="3 values of 'val_acc' at one step"):
-        logs.read_mlflow("demo", ["val_acc"])
+        epochs.read_mlflow("demo", ["val_acc"])
     # A step logged twice among others is a resumed run: the later value is kept.
-    resumed = logs.read_mlflow("demo", ["resumed"])
+    resumed = epochs.read_mlflow("demo", ["resumed"])
     assert resumed["epoch"].tolist() == [0, 1]
     assert resumed["resumed"].tolist() == pytest.approx([0.5, 0.7])
     with pytest.raises(TypeError, match="metrics must be a collection"):
-        logs.read_mlflow("demo", "val_acc")
+        epochs.read_mlflow("demo", "val_acc")
 
 
 def test_readers_reject_logs_without_epochs_and_runs_of_other_tasks(tmp_path: Path) -> None:
@@ -977,19 +977,19 @@ def test_readers_reject_logs_without_epochs_and_runs_of_other_tasks(tmp_path: Pa
     empty.parent.mkdir()
     empty.write_text("epoch,loss,val_accuracy\n", encoding="utf-8")
     with pytest.raises(ValueError, match="no epoch was read"):
-        logs.read_keras_csv(empty)
+        epochs.read_keras_csv(empty)
     with pytest.raises(TypeError, match="paths must be a collection"):
-        logs.read_many(str(empty), logs.read_keras_csv)
+        epochs.read_many(str(empty), epochs.read_keras_csv)
     segment = tmp_path / "segment"
     segment.mkdir()
-    columns = [*logs.ULTRALYTICS_BOX_METRICS, "metrics/mAP50-95(M)"]
+    columns = [*epochs.ULTRALYTICS_BOX_METRICS, "metrics/mAP50-95(M)"]
     pd.DataFrame([[1, *[0.5] * 5], [2, *[0.6] * 5]], columns=["epoch", *columns]).to_csv(
         segment / "results.csv", index=False
     )
     with pytest.raises(ValueError, match="mask or pose"):
-        logs.read_ultralytics(segment, fitness_weights=logs.ULTRALYTICS_FITNESS_V8_4)
+        epochs.read_ultralytics(segment, fitness_weights=epochs.ULTRALYTICS_FITNESS_V8_4)
     # Without the fitness the run reads as any other.
-    assert logs.read_ultralytics(segment)["epoch"].tolist() == [1, 2]
+    assert epochs.read_ultralytics(segment)["epoch"].tolist() == [1, 2]
 
 
 # --- results that must not depend on the units of the metric ---------------------------------------
@@ -1363,7 +1363,7 @@ def test_lightning_rows_without_an_epoch_keep_their_values(tmp_path: Path) -> No
         ",0,0.001,,\n0,9,,0.9,\n0,9,,,0.5\n,10,0.0005,,\n1,19,,0.7,\n1,19,,,0.6\n",
         encoding="utf-8",
     )
-    curves = logs.read_lightning_csv(file)
+    curves = epochs.read_lightning_csv(file)
     assert curves["epoch"].tolist() == [0, 1]
     assert curves["epoch"].dtype.kind == "i"
     assert curves["lr-Adam"].tolist() == [0.001, 0.0005]
@@ -1371,12 +1371,12 @@ def test_lightning_rows_without_an_epoch_keep_their_values(tmp_path: Path) -> No
     stepless = tmp_path / "version_2" / "metrics.csv"
     stepless.parent.mkdir()
     stepless.write_text("epoch,train_loss\n0,0.9\n1,0.7\n", encoding="utf-8")
-    assert logs.read_lightning_csv(stepless)["train_loss"].tolist() == [0.9, 0.7]
+    assert epochs.read_lightning_csv(stepless)["train_loss"].tolist() == [0.9, 0.7]
     headless = tmp_path / "version_1" / "metrics.csv"
     headless.parent.mkdir()
     headless.write_text("step,train_loss\n0,0.9\n", encoding="utf-8")
     with pytest.raises(ValueError, match="has no epoch column"):
-        logs.read_lightning_csv(headless)
+        epochs.read_lightning_csv(headless)
 
 
 def test_readers_take_a_separator_a_bare_file_name_and_a_list_in_the_arguments(
@@ -1386,18 +1386,18 @@ def test_readers_take_a_separator_a_bare_file_name_and_a_list_in_the_arguments(
     run = tmp_path / "cnn_seed1"
     run.mkdir()
     (run / "log.csv").write_text("epoch;acc\n0;0.5\n1;0.6\n", encoding="utf-8")
-    assert logs.read_keras_csv(run / "log.csv", separator=";")["acc"].tolist() == [0.5, 0.6]
+    assert epochs.read_keras_csv(run / "log.csv", separator=";")["acc"].tolist() == [0.5, 0.6]
     # Given by its name alone, from its folder, the run is still named after that folder.
     monkeypatch.chdir(run)
-    assert logs.read_keras_csv("log.csv", separator=";")["run_id"].unique().tolist() == [
+    assert epochs.read_keras_csv("log.csv", separator=";")["run_id"].unique().tolist() == [
         "cnn_seed1"
     ]
-    columns = ["epoch", *logs.ULTRALYTICS_BOX_METRICS]
+    columns = ["epoch", *epochs.ULTRALYTICS_BOX_METRICS]
     pd.DataFrame([[1, *[0.5] * 4], [2, *[0.6] * 4]], columns=columns).to_csv(
         run / "results.csv", index=False
     )
     (run / "args.yaml").write_text("seed: 3\ndevice: [0, 1, 2]\n", encoding="utf-8")
-    curves = logs.read_ultralytics(".", args=("seed", "device", "sed"))
+    curves = epochs.read_ultralytics(".", args=("seed", "device", "sed"))
     assert curves["run_id"].unique().tolist() == ["cnn_seed1"]
     assert curves["device"].tolist() == [[0, 1, 2], [0, 1, 2]]  # whole in every row, not spread
     assert curves["seed"].tolist() == [3, 3]
@@ -1419,7 +1419,7 @@ def test_early_stopping_validates_its_patience_and_its_margin(
 ) -> None:
     curves = pd.DataFrame({"run_id": 1, "epoch": [1, 2, 3], "val_loss": [0.5, 0.4, 0.45]})
     with pytest.raises(ValueError, match=message):
-        logs.emulate_early_stopping(curves, "val_loss", LOSS, **options)
+        epochs.emulate_early_stopping(curves, "val_loss", LOSS, **options)
 
 
 def test_tables_need_named_columns_and_leave_missing_cells_empty() -> None:

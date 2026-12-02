@@ -16,6 +16,11 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+- Docs: worked examples in `examples/` replicate analyses of the two studies from their per-run results, from the summary of a condition to the automated checks. A test runs them on the data extracts, so that they keep working as the API changes.
+- API: the module `tetera.logs` is now `tetera.epochs`, with the same functions. Its old name read as the logging of the library, while the module reads per-epoch training curves and fixes the epoch at which each run is reported. The extra `logs`, which installs the readers of the training logs of other tools, keeps its name.
+- Bugfix: the findings of `checks` agree in number with their counts, as in "1 run repeats a seed of its condition", "1 condition does not keep its first runs" and "its order" for a single pair; a single case read "1 runs repeat" or "1 conditions do not keep".
+- Docs: clearer wording in several findings of `checks`. The selection error suggests also reporting the results without that selection; the family findings speak of conditions and of the sampling error, as the rest of the package does; runs that are all identical are no longer called deterministic; and the advice on the number of runs and on seeding the data loader reads in one pass.
+
 ## [0.1.0a1](https://github.com/enheragu/tetera-py/releases/tag/v0.1.0a1) - 2026-11-17
 
 First version of the library, which brings together in one package the variance-aware evaluation

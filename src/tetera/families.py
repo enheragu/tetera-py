@@ -438,6 +438,20 @@ def _quantile_rows(
     return scale.backward(base)
 
 
+def _fitted_quantile_rows(
+    rows: NDArray[np.float64], family: Family, metric: Metric | None, q: float, ddof: int
+) -> NDArray[np.float64]:
+    """Fit ``family`` to each row and return its quantile; a row without spread is its value."""
+    if family in ("normal", "lognormal"):
+        return _quantile_rows(_fit_rows(rows, family, metric, ddof), family, metric, q)
+    values: NDArray[np.float64] = np.array(rows[:, 0], dtype=np.float64)
+    spread = np.ptp(rows, axis=1) > 0
+    if np.any(spread):
+        params = _fit_rows(rows[spread], family, metric, ddof)
+        values[spread] = _quantile_rows(params, family, metric, q)
+    return values
+
+
 def _scale_of(family: Family, metric: Metric | None) -> _Scale:
     if metric is None:
         return _Scale(family, None, None, True)

@@ -822,6 +822,9 @@ def test_the_log_tells_what_describe_is_doing(caplog: pytest.LogCaptureFixture) 
     describe.fitted_quantile([0.97, 0.99, 0.995, 0.999, 0.98], 0.99, metric=ACCURACY)
     assert "clipped to the bounds of accuracy: 1" in caplog.text
     caplog.clear()
+    describe.fitted_quantiles([[0.9, 0.99, 1.0], [0.5, 0.6, 0.7]], 0.9, metric=ACCURACY)
+    assert "at level 0.9 of 2 sets of 3 runs; 1 clipped to the bounds" in caplog.text
+    caplog.clear()
     describe.shapiro_p_without_ties(TIED, n_jitter=4000, rng=0)
     assert (
         "normality with ties: 30 runs take 9 values; noise of half the smallest step, 0.005"

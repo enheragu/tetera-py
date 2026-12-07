@@ -712,18 +712,7 @@ def _oriented_statistic(
     elif statistic == "mean":
         values = samples.mean(axis=1)
     else:
-        z = float(stats.norm.ppf(_level(level)))
-        if family == "normal":
-            values = samples.mean(axis=1) + z * samples.std(axis=1, ddof=ddof)
-        elif family == "lognormal":
-            logs = np.log(samples)
-            values = np.exp(logs.mean(axis=1) + z * logs.std(axis=1, ddof=ddof))
-        else:
-            values = samples[:, 0].copy()
-            spread = np.ptp(samples, axis=1) > 0
-            if np.any(spread):
-                params = fam._fit_rows(samples[spread], family, metric, ddof)
-                values[spread] = fam._quantile_rows(params, family, metric, _level(level))
+        values = fam._fitted_quantile_rows(samples, family, metric, _level(level), ddof)
         values = metric.clip_array(values)
     return _orient(np.asarray(values, dtype=np.float64), metric)
 

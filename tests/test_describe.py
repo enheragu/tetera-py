@@ -10,6 +10,7 @@ from tetera.describe import (
     empirical_quantile,
     family_check,
     fitted_quantile,
+    fitted_quantiles,
     pool_sds,
     pooled_sd,
     quantile_ci,
@@ -19,6 +20,7 @@ from tetera.describe import (
     tail_rate,
 )
 from tetera.exceptions import SmallSampleWarning
+from tetera.families import FAMILIES, Family
 
 MAP50 = Metric("mAP50", higher_is_better=True, bounds=(0.0, 1.0))
 MSE = Metric("MSE x100", higher_is_better=False, bounds=(0.0, None))
@@ -107,6 +109,71 @@ def test_quantile_is_clipped_to_the_bounds() -> None:
 def test_runs_outside_the_bounds_are_rejected() -> None:
     with pytest.raises(ValueError, match="above the upper bound"):
         fitted_quantile([70.0, 72.0, 71.0], 0.9, metric=MAP50)
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("ddof", [0, 1])
+def test_fitted_quantiles_are_the_fitted_quantile_of_each_row(family: Family, ddof: int) -> None:
+    runs = np.random.default_rng(0).normal(0.9, 0.03, size=(40, 5)).clip(0.01, 0.99)
+    for clip in (True, False):
+        rows = fitted_quantiles(runs, 0.95, family=family, metric=MAP50, ddof=ddof, clip=clip)
+        expected = [
+            fitted_quantile(row, 0.95, family=family, metric=MAP50, ddof=ddof, clip=clip).value
+            for row in runs
+        ]
+        assert rows == pytest.approx(expected, rel=1e-12)
+
+
+def test_fitted_quantiles_of_resamples_give_the_bootstrap_interval() -> None:
+    resamples = RUNS[np.random.default_rng(3).integers(0, RUNS.size, (2000, RUNS.size))]
+    low, high = np.percentile(fitted_quantiles(resamples, 0.9, metric=MAP50), [2.5, 97.5])
+    interval = quantile_ci(RUNS, MAP50, n_resamples=2000, rng=3)
+    assert (low, high) == pytest.approx(interval.ci, rel=1e-12)
+
+
+def test_fitted_quantiles_of_curves_stored_by_run() -> None:
+    curves = np.array([[0.9, 0.8, 0.5], [0.9, 0.7, 0.4], [0.9, 0.6, 0.6]])  # (runs, points)
+    expected = curves.mean(axis=0) + Z90 * curves.std(axis=0, ddof=1)
+    assert fitted_quantiles(curves.T, 0.9) == pytest.approx(expected)
+
+
+def test_fitted_quantiles_are_clipped_and_leave_the_runs_as_they_were() -> None:
+    runs = np.array([[0.90, 0.99, 1.0, 0.95], [0.50, 0.52, 0.51, 0.53]])
+    before = runs.copy()
+    clipped = fitted_quantiles(runs, 0.9, metric=MAP50)
+    free = fitted_quantiles(runs, 0.9, metric=MAP50, clip=False)
+    assert clipped[0] == 1.0 < free[0]
+    assert clipped[1] == free[1]
+    assert np.array_equal(runs, before)
+
+
+@pytest.mark.parametrize("runs", [RUNS, np.empty((0, 5)), np.ones((2, 2, 3)), 0.7])
+def test_fitted_quantiles_need_a_matrix(runs: object) -> None:
+    with pytest.raises(ValueError, match=r"\(sets, runs\) matrix"):
+        fitted_quantiles(runs, 0.9)
+
+
+def test_fitted_quantiles_check_their_input_as_fitted_quantile_does() -> None:
+    runs = [[0.7, 0.8, 0.9], [0.6, 0.7, 0.0]]
+    with pytest.raises(ValueError, match="strictly between 0 and 1"):
+        fitted_quantiles(runs, 1.0)
+    with pytest.raises(ValueError, match="at least 2 runs"):
+        fitted_quantiles([[0.7], [0.8]], 0.9)
+    with pytest.raises(ValueError, match="ddof must be between"):
+        fitted_quantiles(runs, 0.9, ddof=3)
+    with pytest.raises(ValueError, match="family must be one of"):
+        fitted_quantiles(runs, 0.9, family="weibull")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="strictly positive"):
+        fitted_quantiles(runs, 0.9, family="lognormal")
+    with pytest.raises(ValueError, match="pass one"):
+        fitted_quantiles(runs, 0.9, family="beta")
+    with pytest.raises(ValueError, match="runs contains values that are not finite"):
+        fitted_quantiles([[0.7, np.nan, 0.8]], 0.9)
+    with pytest.raises(ValueError, match="runs has values above the upper bound"):
+        fitted_quantiles([[70.0, 72.0, 71.0]], 0.9, metric=MAP50)
+    with pytest.warns(SmallSampleWarning, match="from 2 runs is unstable") as caught:
+        fitted_quantiles([[0.7, 0.71]], 0.9)
+    assert caught[0].filename == __file__
 
 
 def test_summary_of_a_higher_is_better_metric() -> None:

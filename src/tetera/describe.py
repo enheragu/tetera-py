@@ -55,6 +55,7 @@ __all__ = [
     "family_discrimination",
     "family_fit_test",
     "fitted_quantile",
+    "fitted_quantiles",
     "pool_sds",
     "pooled_sd",
     "quantile_ci",
@@ -227,22 +228,7 @@ def fitted_quantile(
     array = metric.check_runs(values) if metric is not None else as_runs(values)
     level = as_level(q)
     n_runs = int(array.size)
-    if n_runs < 2:
-        msg = f"a fitted quantile needs at least 2 runs, got {n_runs}"
-        raise ValueError(msg)
-    if not 0 <= ddof < n_runs:
-        msg = f"ddof must be between 0 and n_runs - 1 = {n_runs - 1}, got {ddof}"
-        raise ValueError(msg)
-    if family not in FAMILIES:
-        msg = f"family must be one of {FAMILIES}, got {family!r}"
-        raise ValueError(msg)
-    if n_runs < defaults.MIN_RUNS_FITTED_QUANTILE:
-        warnings.warn(
-            f"a fitted quantile from {n_runs} runs is unstable; "
-            f"{defaults.MIN_RUNS_FITTED_QUANTILE} or more are advised",
-            SmallSampleWarning,
-            stacklevel=2,
-        )
+    _check_quantile_fit(n_runs, family, ddof)
     if family in ("normal", "lognormal"):
         value = _fitted_value(array, float(stats.norm.ppf(level)), family, ddof)
     else:
@@ -263,6 +249,108 @@ def fitted_quantile(
     return FittedQuantile(
         q=level, value=value, family=family, ddof=ddof, n_runs=n_runs, clipped=clipped
     )
+
+
+def fitted_quantiles(
+    runs: ArrayLike,
+    q: float,
+    *,
+    family: Family = "normal",
+    metric: Metric | None = None,
+    ddof: int = defaults.DDOF,
+    clip: bool = True,
+) -> NDArray[np.float64]:
+    """Return the fitted quantile of each row of a matrix of runs.
+
+    It is :func:`fitted_quantile` for many sets of runs at once: the resamples of a Bootstrap, or
+    the points of a curve measured in every run, such as the P90 of the precision at each recall.
+    In a curve the quantile is taken point by point, so the result is not the curve of any run.
+
+    Parameters
+    ----------
+    runs : array_like
+        A (sets, runs) matrix, with one set of runs per row and the same number of runs in all.
+        Curves stored with one run per row are passed transposed.
+    q : float
+        Level of the quantile, strictly between 0 and 1.
+    family : str, default "normal"
+        Distribution family of the fits, as in :func:`fitted_quantile`.
+    metric : Metric, optional
+        When given, the runs are checked against its bounds, and the quantiles are clipped to them
+        if ``clip`` is true. The families defined from the bounds need it.
+    ddof : int, default 1
+        Delta degrees of freedom of the fitted scale.
+    clip : bool, default True
+        Whether to clip the quantiles to the bounds of ``metric``.
+
+    Returns
+    -------
+    numpy.ndarray
+        One quantile per row. A row whose runs are all equal, as a resample of few runs can be,
+        gives their value with every family.
+
+    Raises
+    ------
+    ValueError
+        If ``runs`` is not a matrix with at least two runs per row, a run is not finite, ``ddof``
+        leaves no degrees of freedom, or ``family`` is not known or does not suit the runs.
+
+    Warns
+    -----
+    SmallSampleWarning
+        With fewer than three runs per row, as in :func:`fitted_quantile`.
+
+    Examples
+    --------
+    >>> runs = [[0.70, 0.72, 0.71, 0.73, 0.69], [0.60, 0.63, 0.61, 0.62, 0.64]]
+    >>> fitted_quantiles(runs, 0.9).round(4).tolist()
+    [0.7303, 0.6403]
+    """
+    matrix = np.asarray(runs, dtype=np.float64)
+    if matrix.ndim != 2 or matrix.shape[0] < 1:
+        msg = f"runs must be a (sets, runs) matrix with at least one set, got shape {matrix.shape}"
+        raise ValueError(msg)
+    level = as_level(q)
+    n_sets, n_runs = matrix.shape
+    _check_quantile_fit(n_runs, family, ddof)
+    flat = matrix.ravel()
+    flat = (
+        metric.check_runs(flat, name="runs") if metric is not None else as_runs(flat, name="runs")
+    )
+    problem = fam.support_problem(flat, family, metric)
+    if problem is not None:
+        raise ValueError(problem)
+    fitted = fam._fitted_quantile_rows(flat.reshape(matrix.shape), family, metric, level, ddof)
+    values = metric.clip_array(fitted) if metric is not None and clip else fitted
+    logger.info(
+        "fitted %s quantile at level %.3g of %d sets of %d runs; %d clipped to the bounds",
+        family,
+        level,
+        n_sets,
+        n_runs,
+        np.count_nonzero(values != fitted),
+    )
+    return values
+
+
+def _check_quantile_fit(n_runs: int, family: str, ddof: int) -> None:
+    """Check the settings of a fitted quantile; warn the caller of the public function if unstable."""
+    if n_runs < 2:
+        msg = f"a fitted quantile needs at least 2 runs, got {n_runs}"
+        raise ValueError(msg)
+    if not 0 <= ddof < n_runs:
+        msg = f"ddof must be between 0 and n_runs - 1 = {n_runs - 1}, got {ddof}"
+        raise ValueError(msg)
+    if family not in FAMILIES:
+        msg = f"family must be one of {FAMILIES}, got {family!r}"
+        raise ValueError(msg)
+    if n_runs < defaults.MIN_RUNS_FITTED_QUANTILE:
+        warnings.warn(
+            f"a fitted quantile from {n_runs} runs is unstable; "
+            f"{defaults.MIN_RUNS_FITTED_QUANTILE} or more are advised",
+            SmallSampleWarning,
+            stacklevel=3,
+        )
 
 
 def _fitted_value(array: NDArray[np.float64], z: float, family: Family, ddof: int) -> float:
@@ -999,7 +1087,7 @@ def family_discrimination(
             counts[g] += np.bincount(winners, minlength=k)
             pairwise[g] += (likelihoods[:, [g]] > likelihoods).sum(axis=0)
             below += int(np.count_nonzero(_margins(likelihoods)[:, g] <= observed_margin[g]))
-            quantiles[start : start + size] = _quantile_or_value(
+            quantiles[start : start + size] = _candidate_quantiles(
                 samples, family, level, ddof, metric
             )
         compatibility[family] = below / n_resamples
@@ -1078,17 +1166,6 @@ def _indistinguishable(
     for i, family in enumerate(families):
         groups.setdefault(root(i), []).append(family)
     return tuple(tuple(group) for group in groups.values())
-
-
-def _quantile_or_value(
-    samples: NDArray[np.float64], family: CandidateFamily, level: float, ddof: int, metric: Metric
-) -> NDArray[np.float64]:
-    """Fitted quantile of each sample under its generating family; a sample without spread is its value."""
-    spread = np.ptp(samples, axis=1) > 0
-    result: NDArray[np.float64] = np.array(samples[:, 0], dtype=np.float64)
-    if np.any(spread):
-        result[spread] = _candidate_quantiles(samples[spread], family, level, ddof, metric)
-    return result
 
 
 @dataclass(frozen=True)
@@ -1536,21 +1613,12 @@ def quantile_ci(
         array.size,
     )
     generator = np.random.default_rng(rng)
-    z = float(stats.norm.ppf(level))
-    parametric = family in ("normal", "lognormal")
-    data = np.log(array) if family == "lognormal" else array
     draws = np.empty(n_resamples)
     block = max(1, defaults.CHUNK_DRAWS // array.size)
     for start in range(0, n_resamples, block):
         size = min(block, n_resamples - start)
-        samples = data[generator.integers(0, array.size, (size, array.size))]
-        if parametric:
-            draws[start : start + size] = samples.mean(axis=1) + z * samples.std(axis=1, ddof=ddof)
-        else:
-            draws[start : start + size] = _quantile_or_value(samples, family, level, ddof, metric)
-    if family == "lognormal":
-        draws = np.exp(draws)
-    draws = metric.clip_array(draws)
+        samples = array[generator.integers(0, array.size, (size, array.size))]
+        draws[start : start + size] = _candidate_quantiles(samples, family, level, ddof, metric)
     low, high = np.percentile(draws, [100 * alpha / 2, 100 * (1 - alpha / 2)])
     return Interval(estimate, (float(low), float(high)), 1.0 - alpha, "bootstrap", n_resamples)
 
@@ -1734,8 +1802,7 @@ def _candidate_quantiles(
     metric: Metric,
 ) -> NDArray[np.float64]:
     """Return the reported quantile of each row under ``family``, clipped to the metric bounds."""
-    params = fam._fit_rows(rows, family, metric, ddof)
-    return metric.clip_array(fam._quantile_rows(params, family, metric, level))
+    return metric.clip_array(fam._fitted_quantile_rows(rows, family, metric, level, ddof))
 
 
 def _spread_to_bound(groups: dict[str, NDArray[np.float64]], metric: Metric) -> float | None:

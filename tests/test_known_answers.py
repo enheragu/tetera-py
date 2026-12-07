@@ -562,7 +562,7 @@ POSITIVE = Metric("x", higher_is_better=True, bounds=(0.0, None))
 def test_simulated_sets_without_spread_are_their_own_quantile() -> None:
     """A resample that repeats one run has no family to fit: its quantile is that run."""
     constant = np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]])
-    assert describe._quantile_or_value(constant, "gamma", 0.9, 1, POSITIVE).tolist() == [1.0, 2.0]
+    assert describe.fitted_quantiles(constant, 0.9, family="gamma").tolist() == [1.0, 2.0]
     statistic = ranking._oriented_statistic(constant, POSITIVE, "quantile", "gamma", 1, 0.9)
     assert statistic.tolist() == [1.0, 2.0]
     lower = Metric("x", higher_is_better=False, bounds=(0.0, None))

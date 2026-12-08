@@ -16,6 +16,7 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+- Feature: `components.runs_items_ci` gives one interval of the mean of some runs, or of the difference between two conditions, that covers both new runs and new test items, after the multireader multicase analysis of Obuchowski and Rockette. It takes the statistic of each run on resamples of the items, so it also serves those that are not a mean over items, such as the mAP or the F1. An interval of the items alone, or of the runs alone, is too narrow for a claim about both.
 - Feature: `describe.fitted_quantiles` fits the quantile of each row of a matrix of runs, for the many sets of a resampling study or the points of a curve measured in every run, such as the P90 of the precision at each recall. `fitted_quantile` takes one set, so each analysis had to write the formula again for its resamples.
 - Docs: the README, the references of `describe` and `ranking`, and the note on the test data cite study 08 by its current title and authors.
 - Feature: `components.block_resamples` draws Bootstrap resamples of test items that come in sequences, such as the frames of a video, by moving blocks within each group, and `components.block_length` proposes a block length from the autocorrelation of the items, a stated convention to be checked with half and twice the length. Items drawn one by one understate the sampling error when consecutive items are alike.

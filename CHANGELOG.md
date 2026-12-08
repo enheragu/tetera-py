@@ -19,6 +19,8 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+- Docs: links to PyPI and to the DOI of the library in the README, and the DOI in the citation metadata.
+
 ## [0.1.0](https://github.com/enheragu/tetera-py/releases/tag/v0.1.0) - 2026-12-08
 
 First public release, on PyPI and archived in Zenodo.

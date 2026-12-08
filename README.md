@@ -10,6 +10,8 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/tetera/"><img src="https://img.shields.io/pypi/v/tetera?color=0171ba" alt="Latest version on PyPI" /></a>
+  <a href="https://doi.org/10.5281/zenodo.24971686"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24971686.svg" alt="DOI 10.5281/zenodo.24971686" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-0171ba" alt="Python 3.10 or later" /></a>
   <a href="https://github.com/enheragu/tetera-py/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-f6ae2d" alt="License: MIT" /></a>
 </p>
@@ -118,8 +120,9 @@ variance, transfer between machines, the epoch each run is read at, and the auto
 ## 📝 How to cite
 
 If you use the library, please cite it: the metadata are in [`CITATION.cff`](https://github.com/enheragu/tetera-py/blob/main/CITATION.cff), and GitHub's *Cite this
-repository* button exports them as APA or BibTeX. Each release is archived in Zenodo with its own DOI.
-When reporting results, please also cite the studies above.
+repository* button exports them as APA or BibTeX. The DOI [10.5281/zenodo.24971686](https://doi.org/10.5281/zenodo.24971686) always resolves to the
+latest release; each release also has its own DOI (v0.1.0: [10.5281/zenodo.24971687](https://doi.org/10.5281/zenodo.24971687)), which is the one to
+cite when reporting results obtained with that version. Please also cite the studies above.
 
 ## ⚖️ License
 

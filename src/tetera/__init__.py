@@ -36,7 +36,7 @@ from tetera._teatime import red_tea as red_tea
 from tetera._teatime import white_tea as white_tea
 from tetera.metric import Metric
 
-__version__ = "0.1.0"
+__version__ = "0.2.0.dev0"
 
 __all__ = [
     "Metric",

@@ -113,10 +113,10 @@ def test_environment_record() -> None:
     json.dumps(data)
 
 
-# Study 08, eeha_tex/07_suggestions.tex:33-38: the reporting table, written by to_latex. The
+# CPC18 study: the reporting table, written by to_latex. The
 # BEAST-GB row is left out: its check is exactly 74 of 800 trials (9.25 %), which the paper rounds
 # half up to 9.3 and Python's format rounds half to even.
-ROWS_08 = [
+ROWS_CPC18 = [
     r"PsychForest & 800 & 0.734 & 0.773 & 0.013 & 0.757 & 9.5\% \\",
     r"LinearLogistic & 800 & 0.795 & 0.998 & 0.067 & 0.914 & 9.9\% \\",
     r"ContextDepNet & 800 & 0.704 & 0.898 & 0.071 & 0.810 & 9.1\% \\",
@@ -125,7 +125,7 @@ ROWS_08 = [
 ]
 
 
-def test_reporting_table_of_study_08_in_latex(cpc18_runs: dict[str, np.ndarray]) -> None:
+def test_reporting_table_of_the_cpc18_study_in_latex(cpc18_runs: dict[str, np.ndarray]) -> None:
     order = ["PsychForest", "LinearLogistic", "ContextDepNet", "BourginMLP", "SparseMLP"]
     frame = report.summary_table({m: cpc18_runs[m] for m in order}, MSE, family="lognormal", ddof=0)
     latex = report.to_latex(
@@ -133,7 +133,7 @@ def test_reporting_table_of_study_08_in_latex(cpc18_runs: dict[str, np.ndarray])
         decimals={"check": 1},
         percent=["check"],
     )
-    for row in ROWS_08:
+    for row in ROWS_CPC18:
         assert row in latex.splitlines(), row
 
 

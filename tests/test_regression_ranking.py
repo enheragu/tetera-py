@@ -1,4 +1,4 @@
-"""Regression tests of the misranking probabilities against tables of studies 06 and 08.
+"""Regression tests of the misranking probabilities against tables of the MNIST and CPC18 studies.
 
 The published values are Monte Carlo estimates with 40,000 resamples, and so are the values here,
 with more resamples and a fixed seed. Both differ by their simulation errors, so each comparison
@@ -29,9 +29,9 @@ ACC = Metric("accuracy", higher_is_better=True, bounds=(0.0, 1.0))
 MAP50 = Metric("mAP50", higher_is_better=True, bounds=(0.0, 1.0))
 MSE = Metric("MSE x100", higher_is_better=False, bounds=(0.0, None))
 
-# Study 06, eeha_tex/04_replication_comparison.tex. Columns: best of N by Monte Carlo and by
+# MNIST study. Columns: best of N by Monte Carlo and by
 # Bootstrap, mean of N by Monte Carlo and by Bootstrap, in %.
-COLUMNS_06: list[tuple[Statistic, Method]] = [
+COLUMNS_MNIST: list[tuple[Statistic, Method]] = [
     ("best", "montecarlo"),
     ("best", "bootstrap"),
     ("mean", "montecarlo"),
@@ -60,7 +60,7 @@ VT_VS_VTHS = {  # lines 84-88
 }
 
 
-def _agrees_06(value: float, printed: str) -> bool:
+def _agrees_mnist(value: float, printed: str) -> bool:
     return matches_simulated(
         value,
         printed,
@@ -71,12 +71,12 @@ def _agrees_06(value: float, printed: str) -> bool:
 
 
 @pytest.mark.parametrize(("n_runs", "printed"), HLP_VS_DNN.items())
-def test_06_hidden_layer_perceptron_against_dnn_6l(
-    mnist06_runs: dict[str, NDArray[np.float64]], n_runs: int, printed: tuple[str, ...]
+def test_mnist_study_hidden_layer_perceptron_against_dnn_6l(
+    mnist_runs: dict[str, NDArray[np.float64]], n_runs: int, printed: tuple[str, ...]
 ) -> None:
-    # Study 06 draws its Monte Carlo runs from a normal with ddof=0 (the default here is 1).
-    a, b = mnist06_runs["HiddenLayerPerceptron"], mnist06_runs["DNN_6L"]
-    for (statistic, method), expected in zip(COLUMNS_06, printed, strict=True):
+    # The MNIST study draws its Monte Carlo runs from a normal with ddof=0 (the default here is 1).
+    a, b = mnist_runs["HiddenLayerPerceptron"], mnist_runs["DNN_6L"]
+    for (statistic, method), expected in zip(COLUMNS_MNIST, printed, strict=True):
         result = misranking_probability(
             a,
             b,
@@ -88,15 +88,15 @@ def test_06_hidden_layer_perceptron_against_dnn_6l(
             n_resamples=RESAMPLES,
             rng=n_runs,
         )
-        assert _agrees_06(result.p_switch, expected), (statistic, method)
+        assert _agrees_mnist(result.p_switch, expected), (statistic, method)
 
 
 @pytest.mark.parametrize(("n_runs", "printed"), FOUR_CNNS.items())
-def test_06_order_of_four_cnns(
-    mnist06_runs: dict[str, NDArray[np.float64]], n_runs: int, printed: tuple[str, ...]
+def test_mnist_study_order_of_four_cnns(
+    mnist_runs: dict[str, NDArray[np.float64]], n_runs: int, printed: tuple[str, ...]
 ) -> None:
-    groups = {name: mnist06_runs[name] for name in ("CNN_3L", "CNN_4L", "CNN_5L", "CNN_14L")}
-    for (statistic, method), expected in zip(COLUMNS_06, printed, strict=True):
+    groups = {name: mnist_runs[name] for name in ("CNN_3L", "CNN_4L", "CNN_5L", "CNN_14L")}
+    for (statistic, method), expected in zip(COLUMNS_MNIST, printed, strict=True):
         result = ranking_stability(
             groups,
             ACC,
@@ -107,17 +107,17 @@ def test_06_order_of_four_cnns(
             n_resamples=RESAMPLES,
             rng=n_runs,
         )
-        assert _agrees_06(result.p_order_changed, expected), (statistic, method)
+        assert _agrees_mnist(result.p_order_changed, expected), (statistic, method)
 
 
 @pytest.mark.parametrize(("n_runs", "printed"), VT_VS_VTHS.items())
-def test_06_vt_against_vths_on_llvip(
-    yolo06_runs: pd.DataFrame, n_runs: int, printed: tuple[str, ...]
+def test_mnist_study_vt_against_vths_on_llvip(
+    yolo_runs: pd.DataFrame, n_runs: int, printed: tuple[str, ...]
 ) -> None:
-    by_group = yolo06_runs.groupby("group")["mAP50"]
+    by_group = yolo_runs.groupby("group")["mAP50"]
     a = by_group.get_group("LLVIP_VT_no_equalization").to_numpy()
     b = by_group.get_group("LLVIP_VTHS_no_equalization").to_numpy()
-    for (statistic, method), expected in zip(COLUMNS_06, printed, strict=True):
+    for (statistic, method), expected in zip(COLUMNS_MNIST, printed, strict=True):
         result = misranking_probability(
             a,
             b,
@@ -129,12 +129,12 @@ def test_06_vt_against_vths_on_llvip(
             n_resamples=RESAMPLES,
             rng=n_runs,
         )
-        assert _agrees_06(result.p_switch, expected), (statistic, method)
+        assert _agrees_mnist(result.p_switch, expected), (statistic, method)
 
 
-# Study 08, eeha_tex/04_replication_comparison.tex:15-31, LinearLogistic against BourginMLP.
+# CPC18 study, LinearLogistic against BourginMLP.
 # Columns: best, mean and fitted P10 of N trials, each by lognormal Monte Carlo and Bootstrap.
-COLUMNS_08: list[tuple[Statistic, Method]] = [
+COLUMNS_CPC18: list[tuple[Statistic, Method]] = [
     ("best", "montecarlo"),
     ("best", "bootstrap"),
     ("mean", "montecarlo"),
@@ -153,13 +153,13 @@ LINEAR_VS_BOURGIN = {
 
 
 @pytest.mark.parametrize(("n_runs", "printed"), LINEAR_VS_BOURGIN.items())
-def test_08_linear_logistic_against_bourgin_mlp(
+def test_cpc18_study_linear_logistic_against_bourgin_mlp(
     cpc18_runs: dict[str, NDArray[np.float64]], n_runs: int, printed: tuple[str | None, ...]
 ) -> None:
-    # Study 08 fits the lognormal by maximum likelihood (ddof=0), both for the Monte Carlo draws
+    # The CPC18 study fits the lognormal by maximum likelihood (ddof=0), both for the Monte Carlo draws
     # and for the P10 of each simulated set of trials.
     a, b = cpc18_runs["LinearLogistic"], cpc18_runs["BourginMLP"]
-    for (statistic, method), expected in zip(COLUMNS_08, printed, strict=True):
+    for (statistic, method), expected in zip(COLUMNS_CPC18, printed, strict=True):
         if expected is None:
             continue
         result = misranking_probability(
@@ -182,7 +182,7 @@ def test_08_linear_logistic_against_bourgin_mlp(
         ), (statistic, method)
 
 
-# Study 08, eeha_tex/04_replication_comparison.tex:45-64: probability that the order of the means
+# CPC18 study: probability that the order of the means
 # of N trials of the six models differs from the order of their population means.
 SIX_MODELS = {
     1: ("0.835", "0.831"),
@@ -195,7 +195,7 @@ SIX_MODELS = {
 
 
 @pytest.mark.parametrize(("n_runs", "printed"), SIX_MODELS.items())
-def test_08_order_of_the_six_models(
+def test_cpc18_study_order_of_the_six_models(
     cpc18_runs: dict[str, NDArray[np.float64]], n_runs: int, printed: tuple[str, str]
 ) -> None:
     methods: tuple[Method, Method] = ("montecarlo", "bootstrap")
@@ -219,18 +219,18 @@ def test_08_order_of_the_six_models(
         ), method
 
 
-# Study 08, eeha_tex/12_appendix.tex:131-134: exact single-run misranking probability against the
+# CPC18 study: exact single-run misranking probability against the
 # best-run order, by lognormal Monte Carlo (closed form, ddof=0) and Bootstrap (all pairs), with
-# the half-width of its sampling uncertainty (double Bootstrap; 300 outer resamples in study 08,
+# the half-width of its sampling uncertainty (double Bootstrap; 300 outer resamples in the CPC18 study,
 # hence the tolerance of its verifier, 0.003).
-PRECISION_08 = [
+PRECISION_CPC18 = [
     ("BourginMLP", "PsychForest", ("0.984", "0.005", "0.992", "0.005")),
     ("LinearLogistic", "BourginMLP", ("0.518", "0.029", "0.511", "0.030")),
 ]
 
 
-@pytest.mark.parametrize(("model_a", "model_b", "printed"), PRECISION_08)
-def test_08_misranking_precision(
+@pytest.mark.parametrize(("model_a", "model_b", "printed"), PRECISION_CPC18)
+def test_cpc18_study_misranking_precision(
     cpc18_runs: dict[str, NDArray[np.float64]], model_a: str, model_b: str, printed: tuple[str, ...]
 ) -> None:
     a, b = cpc18_runs[model_a], cpc18_runs[model_b]
@@ -258,7 +258,7 @@ def test_08_misranking_precision(
         assert abs(spread.half_width - float(half)) <= 0.003, method
 
 
-def test_08_separated_pair_has_the_rule_of_three(
+def test_cpc18_study_separated_pair_has_the_rule_of_three(
     cpc18_runs: dict[str, NDArray[np.float64]],
 ) -> None:
     a, b = cpc18_runs["BourginMLP"], cpc18_runs["BEAST_GB"]
@@ -270,9 +270,9 @@ def test_08_separated_pair_has_the_rule_of_three(
     assert result.rule_of_three < 0.004
 
 
-# Study 08, eeha_tex/04_replication_comparison.tex:107-112: share of the 800 shared seeds on which
+# CPC18 study: share of the 800 shared seeds on which
 # the row model has a lower MSE than the column model.
-WINS_08 = {
+WINS_CPC18 = {
     "LinearLogistic": ("--", "0.514", "0.158", "0.156", "0.000", "0.000"),
     "BourginMLP": ("0.486", "--", "0.219", "0.206", "0.010", "0.000"),
     "ContextDepNet": ("0.843", "0.781", "--", "0.522", "0.029", "0.000"),
@@ -282,11 +282,11 @@ WINS_08 = {
 }
 
 
-def test_08_win_matrix(cpc18_by_seed: pd.DataFrame) -> None:
-    order = list(WINS_08)
+def test_cpc18_study_win_matrix(cpc18_by_seed: pd.DataFrame) -> None:
+    order = list(WINS_CPC18)
     result = win_matrix({name: cpc18_by_seed[name].to_numpy() for name in order}, MSE)
     for i, name in enumerate(order):
-        for j, printed in enumerate(WINS_08[name]):
+        for j, printed in enumerate(WINS_CPC18[name]):
             share = result.shares[i][j]
             if printed == "--":
                 assert share is None

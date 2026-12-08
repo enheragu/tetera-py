@@ -3,7 +3,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-added-large-files
-        # the lock file and the extracts of the 06 and 08 data deposits are large on purpose
+        # the lock file and the extracts of the data deposits are large on purpose
         exclude: ^(uv\.lock|tests/data/)
       - id: check-case-conflict
       - id: check-merge-conflict

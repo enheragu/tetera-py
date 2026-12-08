@@ -1,8 +1,8 @@
-"""Extract the regression-test fixtures from the deposits of studies 06 and 08.
+"""Extract the regression-test fixtures from the deposits of the MNIST and CPC18 studies.
 
 Run once, from the repository root, with the paths of the two deposits::
 
-    python tests/data/extract_fixtures.py <cpc18 deposit dir> <06 deposit dir>
+    python tests/data/extract_fixtures.py <cpc18 deposit dir> <mnist deposit dir>
 
 Each source file is checked against the SHA-256 recorded below before anything is read, so a fixture
 always comes from the deposited version. The selection of runs reproduces the one of the verifiers
@@ -22,13 +22,13 @@ HERE = Path(__file__).resolve().parent
 
 SOURCES = {
     "cpc18 trials.csv": "d76c7a5e2b0438643322413eb261fa6683146af5fe7f56bd86e6785fa6dec582",
-    "06 yolo_runs.csv": "83acc7fec0f7f09a4fe2ef54c442f5374294d1f223603c86442d81073cb7bd14",
-    "06 yolo_groups.csv": "bdf2da0bd190dbb01dc33bf393a0f9d116fd51ba1372485d50130fa26db7c39c",
+    "mnist yolo_runs.csv": "83acc7fec0f7f09a4fe2ef54c442f5374294d1f223603c86442d81073cb7bd14",
+    "mnist yolo_groups.csv": "bdf2da0bd190dbb01dc33bf393a0f9d116fd51ba1372485d50130fa26db7c39c",
     "cpc18 perproblem_errors_stable.csv": "7e609ae06963bbe578718afc95b45bdafdef9d09b6190820639cefb42f323df1",
     "cpc18 perproblem_errors.csv": "5238fee885951ec4b16bba81eafa57d0368ee74edae1569d79ead928becdc1cf",
-    "06 gpu_trials.csv": "a6ef3d88764c89e099c6a54a81bfde33debced4330ddbe260debc127b909bc4c",
-    "06 mnist_trials.csv": "ac5fb74715e1aff730729d5eba5a0d410ae8501b955b1b7d5fc89f0f54a7e600",
-    "06 mnist_curves.jsonl.gz": "52538a926b706cc46fa3dfa75cbd0aed6b1aeb5eb9a2e2f9d67895a899915f17",
+    "mnist gpu_trials.csv": "a6ef3d88764c89e099c6a54a81bfde33debced4330ddbe260debc127b909bc4c",
+    "mnist mnist_trials.csv": "ac5fb74715e1aff730729d5eba5a0d410ae8501b955b1b7d5fc89f0f54a7e600",
+    "mnist mnist_curves.jsonl.gz": "52538a926b706cc46fa3dfa75cbd0aed6b1aeb5eb9a2e2f9d67895a899915f17",
 }
 
 NETWORKS = ["LinearLogistic", "BourginMLP", "ContextDepNet", "SparseMLP"]
@@ -59,7 +59,7 @@ def checked(path: Path, key: str) -> Path:
 
 
 def cpc18_main_runs(deposit: Path) -> pd.DataFrame:
-    """Return the 800 main-run test errors of the six models, as in the 08 verifier.
+    """Return the 800 main-run test errors of the six models, as in the CPC18 study.
 
     The networks come from the stable protocol (machines M00 and M01), and the two tree models from
     the original protocol on M00, since they do not depend on the network configuration.
@@ -89,10 +89,10 @@ def cpc18_main_runs(deposit: Path) -> pd.DataFrame:
     return result
 
 
-def yolo06_runs(deposit: Path) -> pd.DataFrame:
-    """Return the YOLOv8 runs of the four groups of the 06 reporting tables."""
-    runs = pd.read_csv(checked(deposit / "yolo_runs.csv", "06 yolo_runs.csv"))
-    groups = pd.read_csv(checked(deposit / "yolo_groups.csv", "06 yolo_groups.csv"))
+def yolo_runs(deposit: Path) -> pd.DataFrame:
+    """Return the YOLOv8 runs of the four groups of the reporting tables of the MNIST study."""
+    runs = pd.read_csv(checked(deposit / "yolo_runs.csv", "mnist yolo_runs.csv"))
+    groups = pd.read_csv(checked(deposit / "yolo_groups.csv", "mnist yolo_groups.csv"))
     expected = groups.set_index("group")["n_runs"]
     selected = runs[runs["group"].isin(YOLO_GROUPS)][YOLO_COLUMNS]
     for group, rows in selected.groupby("group"):
@@ -104,7 +104,7 @@ def yolo06_runs(deposit: Path) -> pd.DataFrame:
 
 
 def cpc18_ablation_runs(deposit: Path) -> pd.DataFrame:
-    """Return the two ablation grids of study 08 (stable protocol), as in its verifier.
+    """Return the two ablation grids of the CPC18 study (stable protocol), as in its verifier.
 
     Ablation BourginMLP crosses batch size and learning rate; the three learning rates of the main
     table are kept (1e-4, 1e-3, 1e-2). Ablation SparseMLP crosses sparsity and learning rate.
@@ -133,7 +133,7 @@ def cpc18_ablation_runs(deposit: Path) -> pd.DataFrame:
 
 
 def cpc18_factorial_runs(deposit: Path) -> pd.DataFrame:
-    """Return the 35 x 35 initialization-by-order grids of the four networks of study 08.
+    """Return the 35 x 35 initialization-by-order grids of the four networks of the CPC18 study.
 
     The rows are the first 35 seeds of the trial pool and the columns the 35 seeds of the order
     pool, both in the order in which the study draws them, kept as ``init_index`` and
@@ -172,7 +172,7 @@ def cpc18_factorial_runs(deposit: Path) -> pd.DataFrame:
 
 
 def cpc18_perproblem(deposit: Path) -> pd.DataFrame:
-    """Return the per-problem test errors of the first 50 seeds, for the six models of study 08.
+    """Return the per-problem test errors of the first 50 seeds, for the six models of the CPC18 study.
 
     The networks come from the stable configuration and the two tree models from version 1.0 of
     the file, as in the verifier: the trees do not depend on the network configuration.
@@ -198,17 +198,17 @@ def cpc18_perproblem(deposit: Path) -> pd.DataFrame:
     return result
 
 
-def gpu06_runs(deposit: Path) -> pd.DataFrame:
-    """Return the cross-GPU runs of study 06: one row per cell, model and seed, with the hash of the final weights."""
-    trials = pd.read_csv(checked(deposit / "gpu_trials.csv", "06 gpu_trials.csv"))
+def gpu_runs(deposit: Path) -> pd.DataFrame:
+    """Return the cross-GPU runs of the MNIST study: one row per cell, model and seed, with the hash of the final weights."""
+    trials = pd.read_csv(checked(deposit / "gpu_trials.csv", "mnist gpu_trials.csv"))
     columns = ["cell", "model", "seed", "accuracy", "final_weights_sha256"]
     result: pd.DataFrame = trials[columns].sort_values(["model", "cell", "seed"], ignore_index=True)
     return result
 
 
-def mnist06_runs(deposit: Path) -> pd.DataFrame:
-    """Return the test accuracy of the main MNIST runs of the six models of the 06 misranking tables."""
-    trials = pd.read_csv(checked(deposit / "mnist_trials.csv", "06 mnist_trials.csv"))
+def mnist_runs(deposit: Path) -> pd.DataFrame:
+    """Return the test accuracy of the main runs of the six models of the MNIST misranking tables."""
+    trials = pd.read_csv(checked(deposit / "mnist_trials.csv", "mnist mnist_trials.csv"))
     main = trials[(trials["experiment"] == "main") & trials["model"].isin(MNIST_MODELS)]
     counts = main.groupby("model").size()
     if sorted(counts.index) != sorted(MNIST_MODELS) or (counts != MNIST_RUNS_PER_MODEL).any():
@@ -220,13 +220,13 @@ def mnist06_runs(deposit: Path) -> pd.DataFrame:
     return result
 
 
-def mnist06_ablation_runs(deposit: Path) -> pd.DataFrame:
-    """Return the MNIST ablation of study 06: the iterations trained in all nine conditions.
+def mnist_ablation_runs(deposit: Path) -> pd.DataFrame:
+    """Return the ablation of the MNIST study: the iterations trained in all nine conditions.
 
-    As in the 06 analysis script, an iteration counts only when its seed was trained with the
+    As in the analysis of the MNIST study, an iteration counts only when its seed was trained with the
     three batch sizes and the three learning rates.
     """
-    trials = pd.read_csv(checked(deposit / "mnist_trials.csv", "06 mnist_trials.csv"))
+    trials = pd.read_csv(checked(deposit / "mnist_trials.csv", "mnist mnist_trials.csv"))
     ablation = trials[trials["experiment"] == "ablation"]
     complete = ablation.groupby("iteration").filter(lambda rows: len(rows) == ABLATION_CELLS)
     if complete["iteration"].nunique() != ABLATION_ITERATIONS:
@@ -241,15 +241,15 @@ def mnist06_ablation_runs(deposit: Path) -> pd.DataFrame:
     return result
 
 
-def mnist06_curves(deposit: Path) -> list[dict[str, object]]:
+def mnist_curves(deposit: Path) -> list[dict[str, object]]:
     """Return the per-epoch test accuracy of the main MNIST runs that logged it, with their model.
 
-    These are the runs of the sensitivity table of study 06 (selected against last epoch, and the
+    These are the runs of the sensitivity table of the MNIST study (selected against last epoch, and the
     patience emulated on the stored curves): 50 runs of seven models and 400 of one.
     """
-    trials = pd.read_csv(checked(deposit / "mnist_trials.csv", "06 mnist_trials.csv"))
+    trials = pd.read_csv(checked(deposit / "mnist_trials.csv", "mnist mnist_trials.csv"))
     model = trials[trials["experiment"] == "main"].set_index("trial_id")["model"].to_dict()
-    path = checked(deposit / "mnist_curves.jsonl.gz", "06 mnist_curves.jsonl.gz")
+    path = checked(deposit / "mnist_curves.jsonl.gz", "mnist mnist_curves.jsonl.gz")
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         records = [json.loads(line) for line in handle if line.strip()]
     kept = [
@@ -279,26 +279,26 @@ def main() -> None:
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
     cpc18 = cpc18_main_runs(Path(sys.argv[1]))
-    yolo = yolo06_runs(Path(sys.argv[2]))
+    yolo = yolo_runs(Path(sys.argv[2]))
     cpc18.to_csv(HERE / "cpc18_main_runs.csv", index=False, float_format="%.17g")
-    yolo.to_csv(HERE / "yolo06_runs.csv", index=False, float_format="%.17g")
+    yolo.to_csv(HERE / "yolov8_runs.csv", index=False, float_format="%.17g")
     ablation = cpc18_ablation_runs(Path(sys.argv[1]))
     ablation.to_csv(HERE / "cpc18_ablation_runs.csv", index=False, float_format="%.17g")
     factorial = cpc18_factorial_runs(Path(sys.argv[1]))
     factorial.to_csv(HERE / "cpc18_factorial_runs.csv", index=False, float_format="%.17g")
     perproblem = cpc18_perproblem(Path(sys.argv[1]))
     perproblem.to_csv(HERE / "cpc18_perproblem.csv", index=False, float_format="%.17g")
-    gpu = gpu06_runs(Path(sys.argv[2]))
-    gpu.to_csv(HERE / "gpu06_runs.csv", index=False, float_format="%.17g")
-    mnist = mnist06_runs(Path(sys.argv[2]))
-    mnist.to_csv(HERE / "mnist06_runs.csv", index=False, float_format="%.17g")
-    mnist_ablation = mnist06_ablation_runs(Path(sys.argv[2]))
-    mnist_ablation.to_csv(HERE / "mnist06_ablation_runs.csv", index=False, float_format="%.17g")
-    curves = mnist06_curves(Path(sys.argv[2]))
-    write_jsonl_gz(curves, HERE / "mnist06_curves.jsonl.gz")
+    gpu = gpu_runs(Path(sys.argv[2]))
+    gpu.to_csv(HERE / "cross_gpu_runs.csv", index=False, float_format="%.17g")
+    mnist = mnist_runs(Path(sys.argv[2]))
+    mnist.to_csv(HERE / "mnist_main_runs.csv", index=False, float_format="%.17g")
+    mnist_ablation = mnist_ablation_runs(Path(sys.argv[2]))
+    mnist_ablation.to_csv(HERE / "mnist_ablation_runs.csv", index=False, float_format="%.17g")
+    curves = mnist_curves(Path(sys.argv[2]))
+    write_jsonl_gz(curves, HERE / "mnist_main_curves.jsonl.gz")
     print(
-        f"cpc18: {len(cpc18)}; ablation: {len(ablation)}; yolo06: {len(yolo)}; mnist06: {len(mnist)} rows;"
-        f" mnist06 curves: {len(curves)} runs"
+        f"cpc18: {len(cpc18)}; ablation: {len(ablation)}; yolo: {len(yolo)}; mnist: {len(mnist)} rows;"
+        f" mnist curves: {len(curves)} runs"
     )
 
 

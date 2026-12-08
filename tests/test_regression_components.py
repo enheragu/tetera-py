@@ -1,7 +1,4 @@
-"""Regression tests of the variance components against study 08.
-
-Sources: eeha_tex/05_variance_decomposition.tex, 08_variance_sources.tex and 12_appendix.tex.
-"""
+"""Regression tests of the variance components against the CPC18 study."""
 
 import numpy as np
 import pytest
@@ -13,7 +10,7 @@ from tetera import components
 # Initialization, order and interaction shares (%) with their Bootstrap 95 % intervals (20,000
 # resamples of rows and columns). The verifier allows 0.6 units of the last printed digit at the
 # interval limits.
-FACTORIAL_08 = {
+FACTORIAL_CPC18 = {
     "BourginMLP": (("43.2", 29, 57, 0), ("45.4", 32, 59, 0), ("11.4", 9, 15, 0)),
     "LinearLogistic": (("96.1", 93, 98, 0), ("3.6", 2.1, 6.2, 1), ("0.2", 0.17, 0.35, 2)),
     "ContextDepNet": (("85.5", 75, 92, 0), ("8.2", 4, 16, 0), ("6.3", 4, 11, 0)),
@@ -21,7 +18,7 @@ FACTORIAL_08 = {
 }
 
 
-@pytest.mark.parametrize("model", list(FACTORIAL_08))
+@pytest.mark.parametrize("model", list(FACTORIAL_CPC18))
 def test_factorial_decomposition(
     cpc18_factorial: dict[str, NDArray[np.float64]], model: str
 ) -> None:
@@ -31,7 +28,7 @@ def test_factorial_decomposition(
     assert result.ci is not None
     shares = (result.row_share, result.column_share, result.interaction_share)
     for share, name, (printed, low, high, digits) in zip(
-        shares, ("init", "order", "interaction"), FACTORIAL_08[model], strict=True
+        shares, ("init", "order", "interaction"), FACTORIAL_CPC18[model], strict=True
     ):
         assert matches_printed(100 * share, printed), name
         lo, hi = result.ci[name]
@@ -76,8 +73,8 @@ def test_screening_of_smaller_grids(cpc18_factorial: dict[str, NDArray[np.float6
         assert abs(100 * result.column_share[1] - high) <= 1.5
 
 
-# eeha_tex/08_variance_sources.tex: sigma_seed, sigma_test and their ratio.
-SOURCES_08 = {
+# sigma_seed, sigma_test and their ratio.
+SOURCES_CPC18 = {
     "BEAST_GB": ("0.007", "0.094", "13.7"),
     "PsychForest": ("0.013", "0.127", "10.1"),
     "LinearLogistic": ("0.067", "0.183", "2.7"),
@@ -87,14 +84,14 @@ SOURCES_08 = {
 }
 
 
-@pytest.mark.parametrize("model", list(SOURCES_08))
+@pytest.mark.parametrize("model", list(SOURCES_CPC18))
 def test_seed_against_test_sampling(
     cpc18_runs: dict[str, NDArray[np.float64]],
     cpc18_perproblem: dict[str, NDArray[np.float64]],
     model: str,
 ) -> None:
     result = components.seed_vs_test(cpc18_runs[model], cpc18_perproblem[model])
-    sigma_seed, sigma_test, ratio = SOURCES_08[model]
+    sigma_seed, sigma_test, ratio = SOURCES_CPC18[model]
     assert matches_printed(result.sigma_seed, sigma_seed)
     assert matches_printed(result.sigma_test, sigma_test)
     assert matches_printed(result.ratio, ratio)

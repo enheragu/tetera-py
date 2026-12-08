@@ -8,7 +8,7 @@ def matches_printed(value: float, printed: str) -> bool:
     """Return whether ``value`` rounds to the ``printed`` string.
 
     The tolerance is half a unit of the last printed digit, so the check accepts both rounding
-    half up (the verifiers of studies 06 and 08) and rounding half to even (Python's format).
+    half up (the verifiers of the MNIST and CPC18 studies) and rounding half to even (Python's format).
 
     Parameters
     ----------

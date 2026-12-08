@@ -5,10 +5,10 @@ changed per call and never through global state.
 """
 
 UPPER_QUANTILE = 0.9
-"""Quantile reported for a higher-is-better metric: the P90 of studies 06 and 08."""
+"""Quantile reported for a higher-is-better metric: the P90 of the MNIST and CPC18 studies."""
 
 LOWER_QUANTILE = 0.1
-"""Quantile reported for a lower-is-better metric: the P10 of study 08."""
+"""Quantile reported for a lower-is-better metric: the P10 of the CPC18 study."""
 
 DDOF = 1
 """Delta degrees of freedom of the scale of fitted distributions."""
@@ -17,7 +17,7 @@ MIN_RUNS_FITTED_QUANTILE = 3
 """Below this number of runs, a fitted quantile comes with a ``SmallSampleWarning``."""
 
 N_RESAMPLES = 40_000
-"""Resamples of a misranking simulation, as in studies 06 and 08."""
+"""Resamples of a misranking simulation, as in the MNIST and CPC18 studies."""
 
 ROUNDING = 1e-12
 """A sum of squares or a range of computed means below this share of its scale is rounding."""

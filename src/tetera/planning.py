@@ -169,9 +169,9 @@ class RunsToTarget:
     p : float
         Probability that one run reaches the target.
     expected_runs_until_success : float
-        ``1 / p``: runs trained, the successful one included (the count of study 08).
+        ``1 / p``: runs trained, the successful one included (the count of the CPC18 study).
     expected_failures_before_success : float
-        ``(1 - p) / p``: runs before the first success (the count of study 06).
+        ``(1 - p) / p``: runs before the first success (the count of the MNIST study).
     sd : float
         Standard deviation of both counts, ``sqrt(1 - p) / p``.
     """
@@ -355,7 +355,7 @@ def n_runs_for_difference(
     """Return the runs per condition that detect a difference ``delta`` with the given power.
 
     With ``method="normal"`` it is ``2 sd^2 (z_{1-alpha/2} + z_power)^2 / delta^2``, about
-    ``15.7 sd^2 / delta^2`` at 5 % and power 0.8, the rule of studies 06 and 08. With
+    ``15.7 sd^2 / delta^2`` at 5 % and power 0.8, the rule of the MNIST and CPC18 studies. With
     ``method="t"`` it is the smallest number of runs whose exact two-sample t power reaches the
     target, which matters with few runs.
 
@@ -484,7 +484,7 @@ def power_by_simulation(
     replacement, adds ``delta`` to those of ``b`` and tests the difference. The same comparison
     without the shift gives the false-positive rate. Unlike the formulas, it keeps the shape of
     the observed distributions, tails included. Pass the same runs as ``a`` and ``b`` to plan
-    a comparison against a condition like the observed one, as study 08 did.
+    a comparison against a condition like the observed one, as the CPC18 study did.
 
     Parameters
     ----------
@@ -892,7 +892,7 @@ def exceedance_probability(
     ddof : int, default 1
         Delta degrees of freedom of the fitted scale.
     strict : bool, default False
-        Count only runs strictly better than the threshold. Study 06 counted
+        Count only runs strictly better than the threshold. The MNIST study counted
         strictly; the difference only matters for discrete metrics.
 
     Returns

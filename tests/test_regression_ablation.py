@@ -1,4 +1,4 @@
-"""Regression tests of the ablation analyses against studies 08 (eeha_tex/06_ablation_tests.tex) and 06."""
+"""Regression tests of the ablation analyses against the CPC18 and MNIST studies."""
 
 from typing import cast
 
@@ -27,7 +27,7 @@ def _grid(table: pd.DataFrame, study: str) -> pd.DataFrame:
 
 
 # Table of the two ANOVAs: % of the total sum of squares and F of each term.
-ANOVA_08: dict[str, dict[str, tuple[str, str | None]]] = {
+ANOVA_CPC18: dict[str, dict[str, tuple[str, str | None]]] = {
     "bourgin": {
         "A": ("0.30", "10.9"),
         "B": ("0.003", "0.1"),
@@ -49,7 +49,7 @@ def test_anova_tables(cpc18_ablation: pd.DataFrame, study: str) -> None:
     table = two_way_anova(rows["mse_x100"].to_numpy(), rows["factor"].tolist(), rows["lr"].tolist())
     assert table.balanced
     assert table.term("residual").df == 7191
-    for name, (share, f) in ANOVA_08[study].items():
+    for name, (share, f) in ANOVA_CPC18[study].items():
         term = table.term(name)
         assert matches_printed(100 * term.eta2, share), name
         if f is not None:
@@ -61,15 +61,17 @@ def test_anova_tables(cpc18_ablation: pd.DataFrame, study: str) -> None:
         assert matches_printed(p_value, "0.890")
 
 
-def test_generalized_eta2_of_the_mnist_ablation_of_study_06(mnist06_ablation: pd.DataFrame) -> None:
-    # Study 06, table of the MNIST ablation: generalized eta squared of the repeated-measures ANOVA
+def test_generalized_eta2_of_the_mnist_ablation_of_the_mnist_study(
+    mnist_ablation: pd.DataFrame,
+) -> None:
+    # MNIST study, table of the MNIST ablation: generalized eta squared of the repeated-measures ANOVA
     # with the seed as subject (batch size .632, learning rate .119, interaction .009).
     table = two_way_anova(
-        mnist06_ablation["accuracy"].to_numpy(),
-        mnist06_ablation["batch_size"].tolist(),
-        mnist06_ablation["learning_rate"].tolist(),
+        mnist_ablation["accuracy"].to_numpy(),
+        mnist_ablation["batch_size"].tolist(),
+        mnist_ablation["learning_rate"].tolist(),
         names=("batch_size", "learning_rate"),
-        block=mnist06_ablation["seed"].tolist(),
+        block=mnist_ablation["seed"].tolist(),
         ss_type=3,
     )
     assert table.balanced
@@ -93,7 +95,7 @@ def test_blocking_by_seed_keeps_the_significance(cpc18_ablation: pd.DataFrame, s
         assert (p_plain < 0.05) == (p_blocked < 0.05), name
 
 
-# ICC(3,1) of each grid (seeds by cells), eeha_tex/06_ablation_tests.tex, and of the main pool.
+# ICC(3,1) of each grid (seeds by cells) and of the main pool.
 @pytest.mark.parametrize(
     ("study", "printed"),
     [("bourgin", ("0.050", "0.036", "0.067")), ("sparse", ("0.174", "0.152", "0.198"))],
@@ -119,7 +121,7 @@ def test_icc_of_the_main_pool(cpc18_by_seed: pd.DataFrame) -> None:
 
 # Table "Probability (%) of reaching the cell with the best mean in a one-pass sequential ablation
 # with one run per cell", Monte Carlo (lognormal, ddof=0) and Bootstrap, 40,000 searches.
-REACH_08: dict[str, dict[str, tuple[str, str]]] = {
+REACH_CPC18: dict[str, dict[str, tuple[str, str]]] = {
     "bourgin": {
         "A = 16.0": ("5.0", "11.9"),
         "A = 32.0": ("27.7", "26.4"),
@@ -152,7 +154,7 @@ def test_sequential_ablation_reach(cpc18_ablation: pd.DataFrame, study: str) -> 
             cells, MSE, method="bootstrap", n_resamples=100_000, rng=2
         ),
     }
-    for start, printed in REACH_08[study].items():
+    for start, printed in REACH_CPC18[study].items():
         for method, expected in zip(("montecarlo", "bootstrap"), printed, strict=True):
             value = by_method[method].reach[start]
             assert matches_simulated(
@@ -161,7 +163,7 @@ def test_sequential_ablation_reach(cpc18_ablation: pd.DataFrame, study: str) -> 
 
 
 # Closest pairs, their gap, the seeds won by the better cell and the Hodges-Lehmann estimate.
-CLOSEST_08: dict[str, tuple[str, str, str, str, str]] = {
+CLOSEST_CPC18: dict[str, tuple[str, str, str, str, str]] = {
     "bourgin": ("(32.0, 0.01)", "(16.0, 0.0001)", "0.055", "62.5", "-0.055"),
     "sparse": ("(10.0, 0.01)", "(10.0, 0.001)", "0.041", "70.6", "-0.043"),
 }
@@ -174,7 +176,7 @@ def test_closest_pairs(cpc18_ablation: pd.DataFrame, study: str) -> None:
     cells = {f"({float(f)}, {float(lr)})": grid[(f, lr)].to_numpy() for f, lr in columns}
     pair = closest_pair(cells, MSE)
     better, other, gap = pair.better, pair.other, pair.gap
-    first, second, printed_gap, wins, hl = CLOSEST_08[study]
+    first, second, printed_gap, wins, hl = CLOSEST_CPC18[study]
     assert (better, other) == (first, second)
     assert matches_printed(gap, printed_gap)
     assert matches_printed(100 * seed_wins(cells[better], cells[other], MSE).share_a, wins)

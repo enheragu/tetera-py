@@ -21,7 +21,7 @@ import pandas as pd
 import tetera as tt
 
 acc = tt.Metric("accuracy", higher_is_better=True, bounds=(0.0, 1.0))
-runs = tt.io.read_runs(data / "mnist06_runs.csv",
+runs = tt.io.read_runs(data / "mnist_main_runs.csv",
     columns={"value": "accuracy", "condition": "model"})
 groups = tt.io.groups(runs)
 table = tt.report.summary_table(groups, acc)
@@ -76,7 +76,7 @@ plt.close(fig)
 
 # %% detection
 map50 = tt.Metric("mAP50", higher_is_better=True, bounds=(0.0, 1.0))
-det = tt.io.groups(tt.io.read_runs(data / "yolo06_runs.csv",
+det = tt.io.groups(tt.io.read_runs(data / "yolov8_runs.csv",
     columns={"value": "mAP50", "condition": "group"}))
 vt = det["LLVIP_VT_no_equalization"]
 vths = det["LLVIP_VTHS_no_equalization"]
@@ -156,7 +156,7 @@ print(f"seed {st.sigma_seed:.3f}, test {st.sigma_test:.3f}, "
       f"larger: {st.dominant}")
 
 # %% machines
-gpu = pd.read_csv(data / "gpu06_runs.csv")
+gpu = pd.read_csv(data / "cross_gpu_runs.csv")
 cnn = gpu[gpu.model == "CNN_14L"]
 wide = cnn.pivot(index="seed", columns="cell",
     values="accuracy").dropna()
@@ -178,7 +178,7 @@ print("most identical weights in a pair of cells:",
       max(n for n, _ in same.pairs.values()))
 
 # %% curves
-curves = tt.epochs.read_curves(data / "mnist06_curves.jsonl.gz",
+curves = tt.epochs.read_curves(data / "mnist_main_curves.jsonl.gz",
     run_id="trial_id").rename(columns={"model": "condition"})
 gap = tt.epochs.selection_gap(curves, "test_accuracy", acc)
 table = 100 * gap[["mean_selected", "mean_last", "mean_gap"]]
@@ -191,7 +191,7 @@ print("epochs from the selected to the last:", after)
 # %% checks
 import textwrap
 
-yolo = pd.read_csv(data / "yolo06_runs.csv")
+yolo = pd.read_csv(data / "yolov8_runs.csv")
 report = tt.checks.run_checks(metric=map50, groups=det,
     seeds=yolo.seed.tolist(), seed_groups=yolo.group.tolist(), rng=0)
 for f in report.findings:

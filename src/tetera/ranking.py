@@ -209,7 +209,7 @@ def misranking_probability(
         :func:`tetera.describe.fitted_quantile`. The exact forms of :func:`misranking_exact`
         cover the normal and lognormal families only.
     ddof : int, default 1
-        Delta degrees of freedom of the fitted scale. Study 06 used 0 for its draws.
+        Delta degrees of freedom of the fitted scale. The MNIST study used 0 for its draws.
     q : float, optional
         Level of the quantile statistic, or of the quantile reference; by default
         :meth:`Metric.reported_level`.
@@ -861,7 +861,7 @@ class MisrankingUncertainty:
     sd : float
         Standard deviation of the probability over the outer resamples.
     half_width : float
-        ``z_{1-alpha/2} * sd``, the half-width reported by study 08.
+        ``z_{1-alpha/2} * sd``, the half-width reported by the CPC18 study.
     ci : tuple of float
         Percentiles ``alpha/2`` and ``1 - alpha/2`` of the outer resamples.
     rule_of_three : float or None

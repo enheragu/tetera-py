@@ -128,8 +128,8 @@ def seed_pool(master_seed: int, name: str, *, size: int) -> list[int]:
 
     The pool of a condition depends only on the master seed and on its name, not on its position
     among the conditions; asking for more seeds extends it without changing the first ones. The
-    construction is the one of the cross-GPU study of study 06: a ``random.Random`` seeded with the
-    first 64 bits of ``sha256(f"{master_seed}:{name}")``, drawing integers in ``[0, 2^32 - 1]``.
+    construction is the one of the cross-GPU runs of the MNIST study: a ``random.Random`` seeded
+    with the first 64 bits of ``sha256(f"{master_seed}:{name}")``, drawing integers in ``[0, 2^32 - 1]``.
     Python documents a stable sequence only for ``random()``, not for ``randint``; the pool has
     been the same on every version tested (3.10 to 3.13, and a test pins its first values), and a
     stored pool remains the record of the seeds that were used.
@@ -177,8 +177,8 @@ def pool_checksum(pools: Mapping[str, Iterable[float]], *, version: Literal[1, 2
         table can hold them, count as the integers they are.
     version : {2, 1}, default 2
         The layout of what is digested. Version 2 keeps each name apart from its seeds, so two
-        different sets of pools never share what is digested. Version 1 is the layout of study
-        06, the name followed by its seeds with nothing between one pool and the next; it is kept
+        different sets of pools never share what is digested. Version 1 is the layout of the MNIST
+        study, the name followed by its seeds with nothing between one pool and the next; it is kept
         to verify the checksums recorded with that study, and pools whose names run into the
         seeds of another can share it.
 
@@ -225,7 +225,7 @@ def _whole(seed: object, name: str) -> int:
 def integer_pool(master_seed: int, *, size: int) -> list[int]:
     """Return ``size`` seeds drawn uniformly in ``[0, 2^32)`` from ``numpy.random.default_rng``.
 
-    This is the construction of the trial and data-order pools of study 08. Unlike
+    This is the construction of the trial and data-order pools of the CPC18 study. Unlike
     :func:`seed_pool`, it can repeat a seed, which :func:`duplicated_seeds` detects.
 
     Parameters

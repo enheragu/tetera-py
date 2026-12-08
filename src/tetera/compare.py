@@ -611,7 +611,7 @@ def equivalence(
     alpha : float, default 0.05
         Level of each one-sided test.
     distribution : {"t", "z"}, default "t"
-        Reference distribution. Study 08 used ``"z"``.
+        Reference distribution. The CPC18 study used ``"z"``.
 
     Returns
     -------

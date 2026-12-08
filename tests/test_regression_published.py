@@ -1,4 +1,4 @@
-"""Regression tests against tables published in studies 06 and 08.
+"""Regression tests against tables published in the MNIST and CPC18 studies.
 
 Each expected value is copied from the paper, with its location, and each computation uses the
 deposited runs of that study (``tests/data``). The parameters that differ from the library
@@ -28,9 +28,9 @@ from tetera.planning import (
 MSE = Metric("MSE x100", higher_is_better=False, bounds=(0.0, None))
 PERCENT = Metric("percent", higher_is_better=True, bounds=(0.0, 100.0))
 
-# Study 08, eeha_tex/07_suggestions.tex:32-38 (Table "Variance-aware reporting format").
+# CPC18 study (Table "Variance-aware reporting format").
 # Columns: best (minimum), mean, sample SD, P10 of a fitted lognormal, check (% at or below P10).
-TABLE_08 = [
+TABLE_CPC18 = [
     ("BEAST_GB", "0.551", "0.570", "0.007", "0.561", "9.3"),
     ("PsychForest", "0.734", "0.773", "0.013", "0.757", "9.5"),
     ("LinearLogistic", "0.795", "0.998", "0.067", "0.914", "9.9"),
@@ -40,8 +40,8 @@ TABLE_08 = [
 ]
 
 
-@pytest.mark.parametrize(("model", "best", "mean", "sd", "p10", "check"), TABLE_08)
-def test_reporting_table_of_study_08(
+@pytest.mark.parametrize(("model", "best", "mean", "sd", "p10", "check"), TABLE_CPC18)
+def test_reporting_table_of_the_cpc18_study(
     cpc18_runs: dict[str, NDArray[np.float64]],
     model: str,
     best: str,
@@ -50,7 +50,7 @@ def test_reporting_table_of_study_08(
     p10: str,
     check: str,
 ) -> None:
-    # Study 08 fits the lognormal by maximum likelihood, hence ddof=0 (the library default
+    # The CPC18 study fits the lognormal by maximum likelihood, hence ddof=0 (the library default
     # is 1). The reported SD is the sample SD in both.
     summary = summarize(cpc18_runs[model], MSE, family="lognormal", ddof=0)
     assert summary.n_runs == 800
@@ -61,8 +61,8 @@ def test_reporting_table_of_study_08(
     assert matches_printed(100 * summary.share_at_or_beyond, check)
 
 
-# Study 06, eeha_tex/07_suggestions.tex:131-136 (best, N, mean, SD, P90 of mAP50, in %).
-DETAIL_06 = [
+# MNIST study (best, N, mean, SD, P90 of mAP50, in %).
+DETAIL_MNIST = [
     ("kaist_day_vths_v2", "74.694", 39, "73.662", "0.531", "74.342"),
     ("kaist_day_hsvt", "71.694", 35, "70.713", "0.669", "71.571"),
     ("LLVIP_VT_no_equalization", "97.380", 28, "96.582", "0.480", "97.198"),
@@ -70,9 +70,9 @@ DETAIL_06 = [
 ]
 
 
-@pytest.mark.parametrize(("group", "best", "n_runs", "mean", "sd", "p90"), DETAIL_06)
-def test_reporting_table_of_study_06(
-    yolo06_runs: pd.DataFrame,
+@pytest.mark.parametrize(("group", "best", "n_runs", "mean", "sd", "p90"), DETAIL_MNIST)
+def test_reporting_table_of_the_mnist_study(
+    yolo_runs: pd.DataFrame,
     group: str,
     best: str,
     n_runs: int,
@@ -80,8 +80,8 @@ def test_reporting_table_of_study_06(
     sd: str,
     p90: str,
 ) -> None:
-    # Study 06 reports the P90 of a normal fitted with the sample SD: the library defaults.
-    values = 100 * yolo06_runs.loc[yolo06_runs["group"] == group, "mAP50"].to_numpy()
+    # The MNIST study reports the P90 of a normal fitted with the sample SD: the library defaults.
+    values = 100 * yolo_runs.loc[yolo_runs["group"] == group, "mAP50"].to_numpy()
     summary = summarize(values, PERCENT)
     assert summary.n_runs == n_runs
     assert matches_printed(summary.best, best)
@@ -91,8 +91,8 @@ def test_reporting_table_of_study_06(
     assert not summary.quantile.clipped
 
 
-# Study 06, eeha_tex/07_suggestions.tex:151-156 (P90 of P, R, mAP50 and mAP50-95, in %).
-COMPACT_06 = [
+# MNIST study (P90 of P, R, mAP50 and mAP50-95, in %).
+COMPACT_MNIST = [
     ("kaist_day_vths_v2", ("76.131", "68.800", "74.342", "32.679")),
     ("kaist_day_hsvt", ("73.674", "65.875", "71.571", "29.294")),
     ("LLVIP_VT_no_equalization", ("97.371", "92.457", "97.198", "67.526")),
@@ -100,11 +100,11 @@ COMPACT_06 = [
 ]
 
 
-@pytest.mark.parametrize(("group", "printed"), COMPACT_06)
-def test_p90_table_of_study_06(
-    yolo06_runs: pd.DataFrame, group: str, printed: tuple[str, str, str, str]
+@pytest.mark.parametrize(("group", "printed"), COMPACT_MNIST)
+def test_p90_table_of_the_mnist_study(
+    yolo_runs: pd.DataFrame, group: str, printed: tuple[str, str, str, str]
 ) -> None:
-    rows = yolo06_runs[yolo06_runs["group"] == group]
+    rows = yolo_runs[yolo_runs["group"] == group]
     for column, expected in zip(
         ("P_person", "R_person", "mAP50", "mAP50_95"), printed, strict=True
     ):
@@ -112,16 +112,16 @@ def test_p90_table_of_study_06(
         assert matches_printed(p90.value, expected), column
 
 
-# Study 08, eeha_tex/04_replication_comparison.tex:66 and the paired tables that follow. The paired
-# 90 % intervals use the normal quantile 1.645 in study 08, hence distribution="z" (the default is t).
-CLOSE_PAIRS_08 = [
+# CPC18 study, the paired tables. The paired
+# 90 % intervals use the normal quantile 1.645 in the CPC18 study, hence distribution="z" (the default is t).
+CLOSE_PAIRS_CPC18 = [
     ("ContextDepNet", "SparseMLP", ("-0.008", "0.003")),
     ("LinearLogistic", "BourginMLP", ("-0.019", "-0.003")),
 ]
 
 
-@pytest.mark.parametrize(("model_a", "model_b", "interval"), CLOSE_PAIRS_08)
-def test_paired_intervals_of_study_08(
+@pytest.mark.parametrize(("model_a", "model_b", "interval"), CLOSE_PAIRS_CPC18)
+def test_paired_intervals_of_the_cpc18_study(
     cpc18_by_seed: pd.DataFrame, model_a: str, model_b: str, interval: tuple[str, str]
 ) -> None:
     a, b = cpc18_by_seed[model_a].to_numpy(), cpc18_by_seed[model_b].to_numpy()
@@ -130,11 +130,11 @@ def test_paired_intervals_of_study_08(
     assert matches_printed(result.summary.ci_tost[1], interval[1])
 
 
-def test_equivalence_statements_of_study_08(cpc18_by_seed: pd.DataFrame) -> None:
+def test_equivalence_statements_of_the_cpc18_study(cpc18_by_seed: pd.DataFrame) -> None:
     # "both pairs are equivalent at delta = 0.05; at delta = 0.01 only the first one is, and the
     # second shows a difference of 0.011 in favor of LinearLogistic".
     pairs = [
-        (cpc18_by_seed[a].to_numpy(), cpc18_by_seed[b].to_numpy()) for a, b, _ in CLOSE_PAIRS_08
+        (cpc18_by_seed[a].to_numpy(), cpc18_by_seed[b].to_numpy()) for a, b, _ in CLOSE_PAIRS_CPC18
     ]
     coarse = [equivalence(a, b, MSE, margin=0.05, paired=True, distribution="z") for a, b in pairs]
     fine = [equivalence(a, b, MSE, margin=0.01, paired=True, distribution="z") for a, b in pairs]
@@ -144,11 +144,11 @@ def test_equivalence_statements_of_study_08(cpc18_by_seed: pd.DataFrame) -> None
     assert compare(*pairs[1], MSE, paired=True).favored == "a"
 
 
-# Study 08, eeha_tex/04_replication_comparison.tex:97-115 (fraction of shared seeds won).
+# CPC18 study (fraction of shared seeds won).
 NETWORKS = ("LinearLogistic", "BourginMLP", "ContextDepNet", "SparseMLP")
 
 
-def test_seed_wins_of_study_08(cpc18_by_seed: pd.DataFrame) -> None:
+def test_seed_wins_of_the_cpc18_study(cpc18_by_seed: pd.DataFrame) -> None:
     def share(a: str, b: str) -> float:
         return seed_wins(cpc18_by_seed[a].to_numpy(), cpc18_by_seed[b].to_numpy(), MSE).share_a
 
@@ -164,10 +164,10 @@ def test_seed_wins_of_study_08(cpc18_by_seed: pd.DataFrame) -> None:
     assert (min(cross), max(cross)) == (78, 84)
 
 
-# Study 06, eeha_tex/03_informed_training.tex:33-37: CNN_14L, runs before the first one above its
-# empirical P90 (99.56 %). Study 06 counted strictly and fitted the normal with ddof=0.
-def test_runs_to_target_of_study_06(mnist06_runs: dict[str, NDArray[np.float64]]) -> None:
-    accuracy = 100 * mnist06_runs["CNN_14L"]
+# MNIST study: CNN_14L, runs before the first one above its
+# empirical P90 (99.56 %). The MNIST study counted strictly and fitted the normal with ddof=0.
+def test_runs_to_target_of_the_mnist_study(mnist_runs: dict[str, NDArray[np.float64]]) -> None:
+    accuracy = 100 * mnist_runs["CNN_14L"]
     threshold = float(np.percentile(accuracy, 90))
     assert matches_printed(threshold, "99.56")
     fitted = exceedance_probability(accuracy, PERCENT, threshold, method="fitted", ddof=0)
@@ -182,8 +182,8 @@ def test_runs_to_target_of_study_06(mnist06_runs: dict[str, NDArray[np.float64]]
     assert matches_printed(by_runs.sd, "11.6")
 
 
-# Study 06, eeha_tex/07_suggestions.tex and 02_methodology.tex: the two-sample rule.
-def test_planning_rule_of_study_06() -> None:
+# MNIST study: the two-sample rule.
+def test_planning_rule_of_the_mnist_study() -> None:
     assert n_runs_for_difference(1.0, 1.0).n_runs == 16
     assert n_runs_for_difference(1.0, 0.5).n_runs == 63
     assert matches_printed(n_runs_for_difference(1.0, 1.0).n_runs_unrounded, "15.7")
@@ -192,7 +192,7 @@ def test_planning_rule_of_study_06() -> None:
     assert round(100 * prob_at_least_one(0.02, 13)) == 23
 
 
-# Study 08, eeha_tex/10_discussion.tex:15-20: trials per model to defend a difference Delta.
+# CPC18 study: trials per model to defend a difference Delta.
 @pytest.mark.parametrize(
     ("sd", "expected"),
     [
@@ -202,7 +202,7 @@ def test_planning_rule_of_study_06() -> None:
         (0.12, ("2300", "91", "23")),
     ],
 )
-def test_trial_budget_table_of_study_08(sd: float, expected: tuple[str | None, ...]) -> None:
+def test_trial_budget_table_of_the_cpc18_study(sd: float, expected: tuple[str | None, ...]) -> None:
     for delta, printed in zip((0.01, 0.05, 0.10), expected, strict=True):
         if printed is None:
             continue
@@ -213,9 +213,9 @@ def test_trial_budget_table_of_study_08(sd: float, expected: tuple[str | None, .
             assert result.n_runs == int(printed)
 
 
-# Study 08, eeha_tex/10_discussion.tex:11: the budgets of that table, checked by resampling the
+# CPC18 study: the budgets of that table, checked by resampling the
 # trials and testing with Welch: power between 74 and 84 % and a false-positive rate of about 5 %.
-BUDGETS_08 = [
+BUDGETS_CPC18 = [
     ("BEAST_GB", 0.01, 8),
     ("PsychForest", 0.01, 27),
     ("LinearLogistic", 0.05, 31),
@@ -227,8 +227,8 @@ BUDGETS_08 = [
 ]
 
 
-@pytest.mark.parametrize(("model", "delta", "n_runs"), BUDGETS_08)
-def test_simulated_power_of_study_08(
+@pytest.mark.parametrize(("model", "delta", "n_runs"), BUDGETS_CPC18)
+def test_simulated_power_of_the_cpc18_study(
     cpc18_runs: dict[str, NDArray[np.float64]], model: str, delta: float, n_runs: int
 ) -> None:
     runs = cpc18_runs[model]
@@ -237,27 +237,27 @@ def test_simulated_power_of_study_08(
     assert 0.038 <= result.false_positive_rate <= 0.062
 
 
-# Study 08, eeha_tex/12_appendix.tex:155-160: minimum detectable partial eta squared.
-def test_min_detectable_eta2_of_study_08() -> None:
+# CPC18 study: minimum detectable partial eta squared.
+def test_min_detectable_eta2_of_the_cpc18_study() -> None:
     assert matches_printed(min_detectable_eta2(2, 7191), "0.0013")
     assert matches_printed(min_detectable_eta2(4, 7191), "0.0017")
 
 
-# Study 08, eeha_tex/04_replication_comparison.tex:34: "BourginMLP's best-of-N value does not
+# CPC18 study: "BourginMLP's best-of-N value does not
 # overtake PsychForest within N = 80".
-def test_crossover_of_study_08(cpc18_runs: dict[str, NDArray[np.float64]]) -> None:
+def test_crossover_of_the_cpc18_study(cpc18_runs: dict[str, NDArray[np.float64]]) -> None:
     assert (
         crossover_budget(cpc18_runs["BourginMLP"], cpc18_runs["PsychForest"], MSE, n_max=80) is None
     )
 
 
-# Study 06, eeha_tex/12_appendix.tex:100-107 (normality of the main runs, in % accuracy): median,
-# mean, SD, skewness, excess kurtosis, Shapiro-Wilk W, p and p without ties. Study 06 used the
+# MNIST study (normality of the main runs, in % accuracy): median,
+# mean, SD, skewness, excess kurtosis, Shapiro-Wilk W, p and p without ties. The MNIST study used the
 # biased moments and its own generator with seed 0 for the noise. The p without ties is a median
 # over 20,000 draws of that noise, printed with two figures (revision of 17 Nov 2026; before, 200
 # draws and four decimals, which other seeds moved by 0.01). With other seeds it still moves by
 # about 0.003, and CNN_3L, at 0.2661, sits on a rounding edge: its 0.27 holds with seed 0.
-NORMALITY_06 = [
+NORMALITY_MNIST = [
     (
         "HiddenLayerPerceptron",
         ("98.10", "98.096", "0.122", "-0.532", "1.1538", "0.9799", "< 0.001", "< 0.001"),
@@ -270,22 +270,22 @@ NORMALITY_06 = [
 ]
 
 
-N_JITTER_06 = 20_000
-"""Noise draws of the p-value without ties of study 06."""
+N_JITTER_MNIST = 20_000
+"""Noise draws of the p-value without ties of the MNIST study."""
 
 
 def _matches_p(value: float, printed: str) -> bool:
     return value < 0.001 if printed == "< 0.001" else matches_printed(value, printed)
 
 
-@pytest.mark.parametrize(("model", "printed"), NORMALITY_06)
-def test_normality_table_of_study_06(
-    mnist06_runs: dict[str, NDArray[np.float64]], model: str, printed: tuple[str, ...]
+@pytest.mark.parametrize(("model", "printed"), NORMALITY_MNIST)
+def test_normality_table_of_the_mnist_study(
+    mnist_runs: dict[str, NDArray[np.float64]], model: str, printed: tuple[str, ...]
 ) -> None:
-    accuracy = 100 * mnist06_runs[model]
+    accuracy = 100 * mnist_runs[model]
     summary = summarize(accuracy, PERCENT)
     # The rows printed as "< 0.001" are so with any number of draws; the default spares their time.
-    n_jitter = N_JITTER_06 if printed[7] != "< 0.001" else defaults.N_JITTER
+    n_jitter = N_JITTER_MNIST if printed[7] != "< 0.001" else defaults.N_JITTER
     report = family_check(accuracy, PERCENT, bias=True, n_jitter=n_jitter, rng=0)
     assert report.n_jitter == n_jitter
     computed = (
@@ -302,10 +302,10 @@ def test_normality_table_of_study_06(
     assert _matches_p(report.shapiro_p_without_ties, printed[7])
 
 
-# Study 08, eeha_tex/12_appendix.tex:37-42: % of trials at or below the P10 of the Gaussian (sample
+# CPC18 study: % of trials at or below the P10 of the Gaussian (sample
 # SD), the gamma and the lognormal (both maximum likelihood), and the log-likelihoods of the
 # Gaussian and the gamma minus that of the lognormal.
-FAMILIES_08 = [
+FAMILIES_CPC18 = [
     ("BEAST_GB", "9.1", "9.2", "9.2", "-0.9", "-0.3"),
     ("PsychForest", "9.1", "9.4", "9.5", "-0.6", "-0.2"),
     ("LinearLogistic", "9.8", "9.8", "9.9", "-2.8", "-0.4"),
@@ -315,8 +315,10 @@ FAMILIES_08 = [
 ]
 
 
-@pytest.mark.parametrize(("model", "gauss", "gamma", "logn", "ll_gauss", "ll_gamma"), FAMILIES_08)
-def test_family_table_of_study_08(
+@pytest.mark.parametrize(
+    ("model", "gauss", "gamma", "logn", "ll_gauss", "ll_gamma"), FAMILIES_CPC18
+)
+def test_family_table_of_the_cpc18_study(
     cpc18_runs: dict[str, NDArray[np.float64]],
     model: str,
     gauss: str,

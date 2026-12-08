@@ -1,4 +1,4 @@
-"""Shared fixtures: per-run values extracted from the deposits of studies 06 and 08."""
+"""Shared fixtures: per-run values extracted from the deposits of the MNIST and CPC18 studies."""
 
 from pathlib import Path
 
@@ -11,19 +11,19 @@ DATA = Path(__file__).parent / "data"
 
 _DATA_FIXTURES = {
     "cpc18_runs",
-    "yolo06_runs",
-    "mnist06_runs",
+    "yolo_runs",
+    "mnist_runs",
     "cpc18_by_seed",
     "cpc18_ablation",
     "cpc18_factorial",
     "cpc18_perproblem",
-    "gpu06_runs",
-    "mnist06_ablation",
+    "gpu_runs",
+    "mnist_ablation",
 }
 _DATA_TESTS = {
     "test_examples.py",
     "test_regression_epochs.py",
-    "test_seeding.py::test_seed_pools_of_study_08",
+    "test_seeding.py::test_seed_pools_of_the_cpc18_study",
 }
 
 
@@ -41,7 +41,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture(scope="session")
 def cpc18_runs() -> dict[str, NDArray[np.float64]]:
-    """Test MSE x 100 of the 800 main runs of each model of study 08, by model name."""
+    """Test MSE x 100 of the 800 main runs of each model of the CPC18 study, by model name."""
     table = pd.read_csv(DATA / "cpc18_main_runs.csv")
     return {
         str(model): rows["mse_x100"].to_numpy(dtype=np.float64)
@@ -50,15 +50,15 @@ def cpc18_runs() -> dict[str, NDArray[np.float64]]:
 
 
 @pytest.fixture(scope="session")
-def yolo06_runs() -> pd.DataFrame:
-    """YOLOv8 runs of the four groups of the reporting tables of study 06."""
-    return pd.read_csv(DATA / "yolo06_runs.csv")
+def yolo_runs() -> pd.DataFrame:
+    """YOLOv8 runs of the four groups of the reporting tables of the MNIST study."""
+    return pd.read_csv(DATA / "yolov8_runs.csv")
 
 
 @pytest.fixture(scope="session")
-def mnist06_runs() -> dict[str, NDArray[np.float64]]:
-    """Test accuracy of the 400 main MNIST runs of each model of the 06 misranking tables."""
-    table = pd.read_csv(DATA / "mnist06_runs.csv")
+def mnist_runs() -> dict[str, NDArray[np.float64]]:
+    """Test accuracy of the 400 main runs of each model of the MNIST misranking tables."""
+    table = pd.read_csv(DATA / "mnist_main_runs.csv")
     return {
         str(model): rows["accuracy"].to_numpy(dtype=np.float64)
         for model, rows in table.groupby("model")
@@ -67,7 +67,7 @@ def mnist06_runs() -> dict[str, NDArray[np.float64]]:
 
 @pytest.fixture(scope="session")
 def cpc18_by_seed() -> pd.DataFrame:
-    """The same runs of study 08 as a (seed, model) table, so that models are paired by seed."""
+    """The same runs of the CPC18 study as a (seed, model) table, so that models are paired by seed."""
     table = pd.read_csv(DATA / "cpc18_main_runs.csv")
     wide: pd.DataFrame = table.pivot(index="seed", columns="model", values="mse_x100")  # noqa: PD010
     return wide
@@ -75,19 +75,19 @@ def cpc18_by_seed() -> pd.DataFrame:
 
 @pytest.fixture(scope="session")
 def cpc18_ablation() -> pd.DataFrame:
-    """The two ablation grids of study 08, one row per run."""
+    """The two ablation grids of the CPC18 study, one row per run."""
     return pd.read_csv(DATA / "cpc18_ablation_runs.csv")
 
 
 @pytest.fixture(scope="session")
-def mnist06_ablation() -> pd.DataFrame:
-    """The MNIST ablation of study 06: 300 seeds, each trained in the nine cells of the grid."""
-    return pd.read_csv(DATA / "mnist06_ablation_runs.csv")
+def mnist_ablation() -> pd.DataFrame:
+    """The ablation of the MNIST study: 300 seeds, each trained in the nine cells of the grid."""
+    return pd.read_csv(DATA / "mnist_ablation_runs.csv")
 
 
 @pytest.fixture(scope="session")
 def cpc18_factorial() -> dict[str, NDArray[np.float64]]:
-    """The 35 x 35 initialization-by-order grids of study 08, by network, in the study's order."""
+    """The 35 x 35 initialization-by-order grids of the CPC18 study, by network, in its order."""
     table = pd.read_csv(DATA / "cpc18_factorial_runs.csv")
     grids = {}
     for model, rows in table.groupby("model"):
@@ -98,7 +98,7 @@ def cpc18_factorial() -> dict[str, NDArray[np.float64]]:
 
 @pytest.fixture(scope="session")
 def cpc18_perproblem() -> dict[str, NDArray[np.float64]]:
-    """(seed, problem) matrices of per-problem test errors of study 08, by model."""
+    """(seed, problem) matrices of per-problem test errors of the CPC18 study, by model."""
     table = pd.read_csv(DATA / "cpc18_perproblem.csv")
     matrices = {}
     for model, rows in table.groupby("model"):
@@ -108,6 +108,6 @@ def cpc18_perproblem() -> dict[str, NDArray[np.float64]]:
 
 
 @pytest.fixture(scope="session")
-def gpu06_runs() -> pd.DataFrame:
-    """The cross-GPU runs of study 06."""
-    return pd.read_csv(DATA / "gpu06_runs.csv")
+def gpu_runs() -> pd.DataFrame:
+    """The cross-GPU runs of the MNIST study."""
+    return pd.read_csv(DATA / "cross_gpu_runs.csv")

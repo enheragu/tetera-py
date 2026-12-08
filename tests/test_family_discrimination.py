@@ -42,10 +42,10 @@ def test_a_skewed_error_with_enough_runs_settles_the_family() -> None:
 
 
 def test_the_long_lower_tail_of_cnn_14l_separates_the_shapes(
-    mnist06_runs: dict[str, NDArray[np.float64]],
+    mnist_runs: dict[str, NDArray[np.float64]],
 ) -> None:
-    """Study 06: with 400 runs, the families to the bound tell apart from the others."""
-    runs = mnist06_runs["CNN_14L"]
+    """The MNIST study: with 400 runs, the families to the bound tell apart from the others."""
+    runs = mnist_runs["CNN_14L"]
     result = describe.family_discrimination(runs, ACC, n_resamples=500, rng=0)
     assert result.reading == "partly_resolvable"
     assert set(map(frozenset, result.groups)) == {

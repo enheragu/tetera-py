@@ -80,7 +80,7 @@ CHECKLIST = {
     "environment": "Hardware, software versions and data splits",
     "ablation": "Ablations: ANOVA with effect sizes and misranking of the closest pair",
 }
-"""Items of the checklist of studies 06 and 08 that the findings refer to."""
+"""Items of the checklist of the MNIST and CPC18 studies that the findings refer to."""
 
 REQUIRED_ENVIRONMENT = ("python", "packages", "hardware")
 """Keys that an environment record should hold."""

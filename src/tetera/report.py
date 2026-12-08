@@ -104,8 +104,8 @@ def summary_table(
     pandas.DataFrame
         Columns ``N``, ``best``, ``mean``, ``sd``, the quantile (``P90`` or ``P10``), ``family``
         and ``check``, one row per condition. ``check`` is the share of runs at the quantile or
-        better (``Summary.share_at_or_beyond``), named as in the reporting tables of studies 06
-        and 08.
+        better (``Summary.share_at_or_beyond``), named as in the reporting tables of the
+        MNIST and CPC18 studies.
     """
     rows = {}
     label = ""

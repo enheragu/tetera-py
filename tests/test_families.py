@@ -126,9 +126,9 @@ def test_describe_uses_every_family() -> None:
 
 
 def test_family_check_explores_by_default_and_confirms_on_request(
-    mnist06_runs: dict[str, NDArray[np.float64]],
+    mnist_runs: dict[str, NDArray[np.float64]],
 ) -> None:
-    runs = mnist06_runs["CNN_14L"]
+    runs = mnist_runs["CNN_14L"]
     explored = describe.family_check(runs, ACC, rng=0)
     fits = {fit.family: fit for fit in explored.fits}
     assert set(fits) == set(families.FAMILIES)

@@ -1,7 +1,7 @@
-"""Regression tests of the cross-machine comparison against study 06.
+"""Regression tests of the cross-machine comparison against the MNIST study.
 
-Sources: eeha_tex/08_cross_machine.tex:16-21 (summary by model) and eeha_tex/12_appendix.tex:481-486
-(transfer probabilities, from a resampling null of 40,000 replicates).
+The tables are the summary by model and the transfer probabilities, from a resampling null of 40,000
+replicates.
 """
 
 import pandas as pd
@@ -16,7 +16,7 @@ STATISTICS = ("mean", "median", "q90", "q95", "q99", "best")
 
 # cells, seeds, seed SD, range of the mean, of the P90 and of the best run, median Spearman, % of
 # inverted seed pairs; then the transfer p of mean, median, P90, P95, P99 and best run.
-CROSS_06 = {
+CROSS_MNIST = {
     "SimplePerceptron": ((7, 200, "0.12", "0.00", "0.00", "0.00", "1.00", "0"), ("1.00",) * 6),
     "HiddenLayerPerceptron": (
         (7, 200, "0.12", "0.02", "0.07", "0.08", "0.08", "47"),
@@ -41,9 +41,9 @@ CROSS_06 = {
 }
 
 
-@pytest.mark.parametrize("model", list(CROSS_06))
-def test_cross_machine_tables_of_study_06(gpu06_runs: pd.DataFrame, model: str) -> None:
-    rows = gpu06_runs[gpu06_runs["model"] == model]
+@pytest.mark.parametrize("model", list(CROSS_MNIST))
+def test_cross_machine_tables_of_the_mnist_study(gpu_runs: pd.DataFrame, model: str) -> None:
+    rows = gpu_runs[gpu_runs["model"] == model]
     cells = sorted(rows["cell"].unique())
     seeds = sorted(set.intersection(*(set(rows[rows["cell"] == c]["seed"]) for c in cells)))
     runs = {
@@ -51,7 +51,7 @@ def test_cross_machine_tables_of_study_06(gpu06_runs: pd.DataFrame, model: str) 
         for c in cells
     }
     result = compare_machines(runs, PERCENT, statistics=STATISTICS, n_resamples=40_000, rng=1)
-    summary, transfer = CROSS_06[model]
+    summary, transfer = CROSS_MNIST[model]
     assert (len(result.machines), result.n_seeds) == summary[:2]
     computed = (
         result.seed_sd,

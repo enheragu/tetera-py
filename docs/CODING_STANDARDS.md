@@ -67,7 +67,7 @@ The audit commands are in section C. A change is ready when all of them pass.
    - Statistical names follow the literature (`p90`, `misranking_probability`, `icc_3_1`).
    - The documentation and the papers use the same names.
    - Result labels use the vocabulary of the papers. A difference that the data do not resolve is *not separated* or *unresolved*. It is called *equivalent* only when an equivalence test supports it (Shadish, Cook and Campbell 2002, p. 44).
-   - One execution of the training pipeline is a *run*, and the set of runs of one condition is a *replication*. Arguments and fields follow it (`n_runs`, `run_id`); *trial* appears only when citing study 08, which uses that word.
+   - One execution of the training pipeline is a *run*, and the set of runs of one condition is a *replication*. Arguments and fields follow it (`n_runs`, `run_id`); *trial* appears only when citing the CPC18 study, which uses that word.
 10. **Size.**
     - One module per topic, split when it stops having a single topic.
     - Functions do one thing.

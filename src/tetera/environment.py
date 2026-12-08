@@ -53,8 +53,8 @@ def record(
         Distributions whose installed version is recorded; those not installed are skipped.
     framework_details : bool, default False
         Also import PyTorch, if installed, to record its CUDA version, the visible devices and the
-        CPU capability it was built for (the "arithmetic path" of study 08). Importing it is slow,
-        so it is off by default.
+        CPU capability it was built for (the "arithmetic path" of the CPC18 study). Importing it
+        is slow, so it is off by default.
 
     Returns
     -------

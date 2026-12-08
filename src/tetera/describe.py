@@ -127,7 +127,7 @@ class Summary:
         The reported quantile: the P90 when higher is better, the P10 otherwise, by default.
     share_at_or_beyond : float
         Fraction of runs at the fitted quantile or better than it. For a well-fitted P90 or P10
-        it is close to 0.1; this is the fit check of study 08.
+        it is close to 0.1; this is the fit check of the CPC18 study.
     """
 
     metric_name: str
@@ -199,7 +199,7 @@ def fitted_quantile(
         When given, the runs are checked against its bounds, and the quantile is clipped to them
         if ``clip`` is true.
     ddof : int, default 1
-        Delta degrees of freedom of the fitted scale. Study 08 used 0, the
+        Delta degrees of freedom of the fitted scale. The CPC18 study used 0, the
         maximum-likelihood fit of the lognormal.
     clip : bool, default True
         Whether to clip the quantile to the bounds of ``metric``.
@@ -647,9 +647,9 @@ class FamilyReport:
         seeds.
     spread_to_bound : float or None
         Median over groups of the SD over the distance from the mean to the nearest bound of the
-        metric, the quantity of the rule of study 08 (a skewed family when the spread is not small
-        compared with that distance); ``None`` for an unbounded metric. It is reported, not used to
-        decide: the published choices of studies 06 and 08 overlap on it.
+        metric, the quantity of the rule of the CPC18 study (a skewed family when the spread is not
+        small compared with that distance); ``None`` for an unbounded metric. It is reported, not
+        used to decide: the published choices of the MNIST and CPC18 studies overlap on it.
     """
 
     metric_name: str
@@ -800,14 +800,14 @@ def family_check(
     min_runs_loo : int, default 4
         Smallest group with a leave-one-out coverage.
     bias : bool, default False
-        Whether skewness and kurtosis are the biased (moment) estimates. Study 06 used them.
+        Whether skewness and kurtosis are the biased (moment) estimates. The MNIST study used them.
     n_jitter : int, default 200
         Noise draws for ``shapiro_p_without_ties``.
     n_resamples : int, default 999
         Simulated sets of normal groups for the null of the Shapiro-Wilk test of several groups.
         Not used with one group.
     rng : numpy.random.Generator, int or None, default None
-        Generator or seed of the noise and of that null (SPEC 7). Study 06 used 0.
+        Generator or seed of the noise and of that null (SPEC 7). The MNIST study used 0.
 
     Returns
     -------

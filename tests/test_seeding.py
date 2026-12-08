@@ -60,9 +60,9 @@ def test_duplicated_seeds_by_group() -> None:
         seeding.duplicated_seeds([1, 2], ["a"])
 
 
-# Study 06, cross-GPU study: seed_pools.yaml of mnist-learning-playground (master seed 20260729,
+# MNIST study, cross-GPU runs: seed_pools.yaml of mnist-learning-playground (master seed 20260729,
 # checksum 1042813f472a716f), and the seeds its cells trained.
-POOLS_06 = {
+POOLS_MNIST = {
     "SimplePerceptron": 200,
     "HiddenLayerPerceptron": 200,
     "CNN_3L": 100,
@@ -72,17 +72,19 @@ POOLS_06 = {
 }
 
 
-def test_seed_pools_of_study_06(gpu06_runs: pd.DataFrame) -> None:
-    pools = {name: seeding.seed_pool(20260729, name, size=size) for name, size in POOLS_06.items()}
-    # The checksum recorded in the deposit of study 06, in the layout of that study.
+def test_seed_pools_of_the_mnist_study(gpu_runs: pd.DataFrame) -> None:
+    pools = {
+        name: seeding.seed_pool(20260729, name, size=size) for name, size in POOLS_MNIST.items()
+    }
+    # The checksum recorded in the deposit of the MNIST study, in the layout of that study.
     assert seeding.pool_checksum(pools, version=1) == "1042813f472a716f"
     for name, pool in pools.items():
-        trained = set(gpu06_runs.loc[gpu06_runs["model"] == name, "seed"])
+        trained = set(gpu_runs.loc[gpu_runs["model"] == name, "seed"])
         assert trained <= set(pool), name
 
 
-# Study 08: the trial pool and the data-order pool, as its verifier draws them.
-def test_seed_pools_of_study_08(
+# CPC18 study: the trial pool and the data-order pool, as its verifier draws them.
+def test_seed_pools_of_the_cpc18_study(
     cpc18_runs: dict[str, np.ndarray], cpc18_factorial: dict[str, np.ndarray]
 ) -> None:
     table = pd.read_csv(DATA / "cpc18_main_runs.csv")

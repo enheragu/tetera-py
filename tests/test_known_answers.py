@@ -382,7 +382,7 @@ def test_the_pool_checksum_by_hand_in_both_layouts() -> None:
     # Version 2: the pools in name order, as compact JSON.
     framed = hashlib.sha256(b'[["cnn",[3,1,2]],["mlp",[7,8]]]').hexdigest()[:16]
     assert seeding.pool_checksum(pools) == framed
-    # Version 1, of study 06: each name followed by its seeds, with nothing between the pools.
+    # Version 1, of the MNIST study: each name followed by its seeds, with nothing between the pools.
     plain = hashlib.sha256(b"cnn" + b"3,1,2" + b"mlp" + b"7,8").hexdigest()[:16]
     assert seeding.pool_checksum(pools, version=1) == plain
     # A pool read back from a CSV file holds its seeds as floats.

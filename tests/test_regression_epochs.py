@@ -1,6 +1,6 @@
-"""Regression: the sensitivity table of study 06 from the deposited per-epoch curves.
+"""Regression: the sensitivity table of the MNIST study from the deposited per-epoch curves.
 
-Study 06 read each MNIST run at the epoch selected on the test set, with a patience of 10 epochs, and
+The MNIST study read each run at the epoch selected on the test set, with a patience of 10 epochs, and
 bounded the optimism of that choice with the last epoch of each run (its sensitivity table, MNIST
 rows). The same values come out of the stored curves with :mod:`tetera.epochs`.
 """
@@ -21,7 +21,7 @@ ACC = Metric("accuracy", higher_is_better=True, bounds=(0.0, 1.0))
 
 # Runs, mean at the selected and at the last epoch, mean and median difference, and the change of
 # the mean when a patience of 7 is emulated instead of 10, all in accuracy points.
-SENSITIVITY_06 = {
+SENSITIVITY_MNIST = {
     "SimplePerceptron": ("50", "92.41", "92.06", "0.35", "0.33", "-0.06"),
     "HiddenLayerPerceptron": ("50", "98.10", "97.81", "0.29", "0.23", "-0.09"),
     "DNN_6L": ("50", "98.24", "97.78", "0.46", "0.37", "-0.17"),
@@ -36,9 +36,9 @@ SENSITIVITY_06 = {
 @pytest.fixture(scope="module")
 def curves() -> pd.DataFrame:
     """The deposited curves of the main runs, read through a JSON Lines file like the deposit."""
-    with gzip.open(DATA / "mnist06_curves.jsonl.gz", "rt", encoding="utf-8") as handle:
+    with gzip.open(DATA / "mnist_main_curves.jsonl.gz", "rt", encoding="utf-8") as handle:
         assert all("test_accuracy" in json.loads(line) for line in handle)
-    table = epochs.read_curves(DATA / "mnist06_curves.jsonl.gz", run_id="trial_id")
+    table = epochs.read_curves(DATA / "mnist_main_curves.jsonl.gz", run_id="trial_id")
     renamed: pd.DataFrame = table.rename(columns={"model": "condition"})
     return renamed
 
@@ -46,7 +46,7 @@ def curves() -> pd.DataFrame:
 def test_selected_against_last_epoch(curves: pd.DataFrame) -> None:
     table = epochs.selection_gap(curves, "test_accuracy", ACC)
     assert (table["mean_epochs_after"] == 10).all()
-    for model, (runs, selected, last, mean, median, _) in SENSITIVITY_06.items():
+    for model, (runs, selected, last, mean, median, _) in SENSITIVITY_MNIST.items():
         row = table.loc[model]
         assert matches_printed(row["n_runs"], runs), model
         assert matches_printed(100 * row["mean_selected"], selected), model
@@ -64,5 +64,5 @@ def test_patience_seven_against_ten(curves: pd.DataFrame) -> None:
         seven.groupby(seven["run_id"].map(model))["value"].mean()
         - ten.groupby(ten["run_id"].map(model))["value"].mean()
     )
-    for name, expected in SENSITIVITY_06.items():
+    for name, expected in SENSITIVITY_MNIST.items():
         assert matches_printed(change[name], expected[5]), name

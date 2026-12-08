@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/tetera-banner-dark.png" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/enheragu/tetera-py/main/docs/_static/tetera-banner-dark.png" />
     <img
-      src="docs/_static/tetera-banner.png"
+      src="https://raw.githubusercontent.com/enheragu/tetera-py/main/docs/_static/tetera-banner.png"
       alt="tetera, variance-aware evaluation of machine learning models. The logo: a teapot full of mixed blue and yellow runs pours them out, and they fall sorted onto two normal curves."
       width="80%"
     />
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-0171ba" alt="Python 3.10 or later" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f6ae2d" alt="License: MIT" /></a>
+  <a href="https://github.com/enheragu/tetera-py/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-f6ae2d" alt="License: MIT" /></a>
 </p>
 
 <p align="center">
@@ -21,19 +21,19 @@
 
 With the same leaves and the same recipe, every cup of tea comes out a little different. Training a model works the same way: each run, with its own seed, is one sample from a distribution of possible outcomes, shaped by the initialization, the data order and the rest of the training randomness. A single cup says little about the tea, and a single run says little about the model. tetera describes those distributions, compares models through them, and helps plan how many runs an experiment needs.
 
-**Status: alpha (0.1.0a1).** Every module is implemented and tested, and the API may still change
-before 0.1.0; the documentation site, the worked examples and the first release on PyPI are still
-to come.
+**Status: 0.1.0, first public release.** Every module is implemented and tested. The API may still change
+before 1.0.0, and every change is listed in the [changelog](https://github.com/enheragu/tetera-py/blob/main/CHANGELOG.md).
 
 ## 📄 Studies and data
 
-The library implements, as one reusable toolkit, the methods of two studies, cited in the code as studies 06 and 08:
+The library implements, as one reusable toolkit, the methods of two studies. The code cites them as the MNIST study,
+which also covers YOLOv8 detectors, and the CPC18 study:
 
-> **Study 06.** Heredia-Aguado, E., Rujano, A., Ballesta, M., Valiente, D., & Gil, A. *The Impact of Performance
+> **The MNIST study.** Heredia-Aguado, E., Rujano, A., Ballesta, M., Valiente, D., & Gil, A. *The Impact of Performance
 > Variability on Neural Network Evaluation and its Implications for Model Design*. Manuscript
 > submitted for publication.
 
-> **Study 08.** Heredia-Aguado, E., Rujano, A., Valiente, D., Gil, A., & Payá, L. *Training Variability as a
+> **The CPC18 study.** Heredia-Aguado, E., Rujano, A., Valiente, D., Gil, A., & Payá, L. *Training Variability as a
 > Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice
 > Prediction Benchmark*. Manuscript submitted for publication.
 
@@ -45,7 +45,7 @@ The library implements, as one reusable toolkit, the methods of two studies, cit
   [doi.org/10.5281/zenodo.23977922](https://doi.org/10.5281/zenodo.23977922) and
   [doi.org/10.5281/zenodo.23978015](https://doi.org/10.5281/zenodo.23978015), public once the articles are
   published, under the CC BY 4.0 license.
-- **Regression tests:** small extracts of both deposits, in [tests/data](tests/data/README.md), let the tests
+- **Regression tests:** small extracts of both deposits, in [tests/data](https://github.com/enheragu/tetera-py/blob/main/tests/data/README.md), let the tests
   reproduce the published tables of the two studies. The cross-checks give the same values as independent
   implementations in SciPy, statsmodels, pingouin and R.
 
@@ -59,7 +59,7 @@ The library implements, as one reusable toolkit, the methods of two studies, cit
 | Is this tea really better, or was it one good cup? | Is an improvement real or seed noise? Are two conditions equivalent? | `compare` |
 | Which tea is best, and how sure am I? | Which condition is best, and how sure is that? | `ranking` |
 | Does changing the recipe really help? | Does an ablation conclusion hold, and which of several conditions differ? | `ablation` |
-| Is it the leaves, the water or the cup? | Where does the variance come from? | `components` |
+| Is it the leaves, the water or the cup? | Where does the variance come from, and how sure is a result for new runs and new test items? | `components` |
 | Does it taste the same in another kitchen? | Does the result carry over to another machine? | `reproducibility` |
 | Write the recipe down | Independent streams, seed pools and repeated seeds | `seeding` |
 | The tasting sheet | Automated checks of the reporting checklist, and tables in text, Markdown, LaTeX and CSV | `checks`, `report` |
@@ -102,28 +102,28 @@ need = tt.planning.n_runs_for_difference(summary.sd, 0.002)
 print(f"runs per model to resolve 0.002: {need.n_runs}")  # 53
 ```
 
-[examples/](examples/) works through a complete variance-aware evaluation on the per-run results of the two
+[examples/](https://github.com/enheragu/tetera-py/tree/main/examples) works through a complete variance-aware evaluation on the per-run results of the two
 studies above: summaries and families, the risk of misranking, comparisons, planning, ablations, sources of the
 variance, transfer between machines, the epoch each run is read at, and the automated checks.
 
 ## 📚 Extra documentation
 
-- [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md): the public standards the code follows and the commands
+- [docs/CODING_STANDARDS.md](https://github.com/enheragu/tetera-py/blob/main/docs/CODING_STANDARDS.md): the public standards the code follows and the commands
   that audit it.
-- [tests/data/README.md](tests/data/README.md): the extracts of the data deposits that the regression tests read,
+- [tests/data/README.md](https://github.com/enheragu/tetera-py/blob/main/tests/data/README.md): the extracts of the data deposits that the regression tests read,
   and how they are built.
-- [docs/_static/README.md](docs/_static/README.md): the logo and its versions, colours and typefaces.
-- [CHANGELOG.md](CHANGELOG.md): history of the project, version by version.
+- [docs/_static/README.md](https://github.com/enheragu/tetera-py/blob/main/docs/_static/README.md): the logo and its versions, colours and typefaces.
+- [CHANGELOG.md](https://github.com/enheragu/tetera-py/blob/main/CHANGELOG.md): history of the project, version by version.
 
 ## 📝 How to cite
 
-If you use the library, please cite it: the metadata are in [`CITATION.cff`](CITATION.cff), and GitHub's *Cite this
-repository* button exports them as APA or BibTeX. Each release will be archived in Zenodo with a DOI, listed here.
+If you use the library, please cite it: the metadata are in [`CITATION.cff`](https://github.com/enheragu/tetera-py/blob/main/CITATION.cff), and GitHub's *Cite this
+repository* button exports them as APA or BibTeX. Each release is archived in Zenodo with its own DOI.
 When reporting results, please also cite the studies above.
 
 ## ⚖️ License
 
-The code in this repository is released under the [MIT License](LICENSE). The extracts in `tests/data` keep the
+The code in this repository is released under the [MIT License](https://github.com/enheragu/tetera-py/blob/main/LICENSE). The extracts in `tests/data` keep the
 CC BY 4.0 license of their deposits.
 
 ## 🐛 Bug reports & Contact

@@ -39,7 +39,7 @@
   "language": "eng",
   "related_identifiers": [
     {
-      "identifier": "https://github.com/enheragu/tetera-py/tree/v0.1.0a1",
+      "identifier": "https://github.com/enheragu/tetera-py/tree/v0.1.0",
       "relation": "isSupplementTo",
       "resource_type": "software",
       "scheme": "url"

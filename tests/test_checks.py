@@ -147,11 +147,11 @@ def test_run_checks_orders_errors_first_and_serializes() -> None:
         checks.run_checks(groups=groups, rng=0)
 
 
-def test_checks_on_the_models_of_study_08(cpc18_runs: dict[str, np.ndarray]) -> None:
-    # With one trial per model, the two close pairs of study 08 (ContextDepNet-SparseMLP and
+def test_checks_on_the_models_of_the_cpc18_study(cpc18_runs: dict[str, np.ndarray]) -> None:
+    # With one trial per model, the two close pairs of the CPC18 study (ContextDepNet-SparseMLP and
     # LinearLogistic-BourginMLP) are the unresolved ones. The 800 trials of BourginMLP and of
     # ContextDepNet look unlike normal samples and like lognormal ones, as the appendix table of
-    # families of study 08 found; for BEAST_GB, LinearLogistic and PsychForest the families cannot
+    # families of the CPC18 study found; for BEAST_GB, LinearLogistic and PsychForest the families cannot
     # be told apart. SparseMLP sits at the threshold of that check and falls on either side of it
     # with the seed, so the test does not say which.
     report = checks.run_checks(metric=MSE, groups=cpc18_runs, rng=0)

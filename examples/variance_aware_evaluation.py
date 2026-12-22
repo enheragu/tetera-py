@@ -155,6 +155,25 @@ st = tt.components.seed_vs_test(bourgin, per_item)
 print(f"seed {st.sigma_seed:.3f}, test {st.sigma_test:.3f}, "
       f"larger: {st.dominant}")
 
+# %% items
+import numpy as np
+
+context = item[item.model == "ContextDepNet"].pivot(
+    index="seed", columns="problem_id", values="mse_x100")
+resamples = tt.components.block_resamples(np.zeros(60), 1, rng=0)
+
+def on_items(errors):
+    """Return the error of each run on each resample of the problems."""
+    return np.stack([run[resamples].mean(axis=1)
+        for run in errors.to_numpy()], axis=1)
+
+both = tt.components.runs_items_ci(per_item.mean(axis=1),
+    on_items(per_item), reference=context.mean(axis=1),
+    reference_resampled=on_items(context))
+lo, hi = both.summary.ci
+print(f"difference {both.summary.estimate:.3f} [{lo:.3f}, {hi:.3f}]")
+print(f"se runs {both.se_runs:.3f}, se items {both.se_items:.3f}")
+
 # %% machines
 gpu = pd.read_csv(data / "cross_gpu_runs.csv")
 cnn = gpu[gpu.model == "CNN_14L"]

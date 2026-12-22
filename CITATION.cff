@@ -24,19 +24,19 @@ authors:
   - family-names: Heredia-Aguado
     given-names: Enrique
     orcid: "https://orcid.org/0009-0001-7717-1428"
-    affiliation: "University Institute for Engineering Research, Miguel Hernández University"
+    affiliation: "Instituto de Investigación en Ingeniería de Elche (I3E), Universidad Miguel Hernández"
   - family-names: Rujano
     given-names: Alejandro
     orcid: "https://orcid.org/0009-0000-7581-2378"
-    affiliation: "National Distance Education University"
+    affiliation: "Universidad Nacional de Educación a Distancia (UNED)"
   - family-names: Valiente
     given-names: David
     orcid: "https://orcid.org/0000-0002-2245-0542"
-    affiliation: "University Institute for Engineering Research, Miguel Hernández University"
+    affiliation: "Instituto de Investigación en Ingeniería de Elche (I3E), Universidad Miguel Hernández"
   - family-names: Gil
     given-names: Arturo
     orcid: "https://orcid.org/0000-0001-7811-8955"
-    affiliation: "University Institute for Engineering Research, Miguel Hernández University"
+    affiliation: "Instituto de Investigación en Ingeniería de Elche (I3E), Universidad Miguel Hernández"
 keywords:
   - training variance
   - random seeds

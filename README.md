@@ -124,6 +124,20 @@ repository* button exports them as APA or BibTeX. The DOI [10.5281/zenodo.249716
 latest release; each release also has its own DOI (v0.1.0: [10.5281/zenodo.24971687](https://doi.org/10.5281/zenodo.24971687)), which is the one to
 cite when reporting results obtained with that version. Please also cite the studies above.
 
+## 🤝 Acknowledgments
+
+This work is part of the project PID2023-149575OB-I00, funded by MICIU/AEI/10.13039/501100011033 and by FEDER,
+UE. It is also part of the project CIPROM/2024/8, funded by Generalitat Valenciana, Conselleria de Educación,
+Cultura, Universidades y Empleo (program PROMETEO 2025). It is developed at the Automation, Robotics and Computer
+Vision research group (ARVC) of the Instituto de Investigación en Ingeniería de Elche (I3E), Universidad Miguel
+Hernández.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/enheragu/tetera-py/main/docs/_static/funding.png"
+       alt="Funding: project PID2023-149575OB-I00 (MICIU/AEI and FEDER, UE, 2024-2027) and project CIPROM/2024/8 (Generalitat Valenciana, PROMETEO 2025, 2025-2029). Developed at the ARVC group of the I3E, Universidad Miguel Hernández."
+       width="100%" />
+</p>
+
 ## ⚖️ License
 
 The code in this repository is released under the [MIT License](https://github.com/enheragu/tetera-py/blob/main/LICENSE). The extracts in `tests/data` keep the

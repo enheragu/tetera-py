@@ -19,7 +19,10 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 
 ## [Unreleased]
 
+- Docs: acknowledgments in the README, with the projects that fund the work (PID2023-149575OB-I00 and CIPROM/2024/8), the research group where it is developed, and a strip with the project periods and logos, as the funders ask for in the dissemination of results.
+- Docs: the affiliations in the citation metadata are in Spanish, as both universities ask for in publications.
 - Docs: links to PyPI and to the DOI of the library in the README, and the DOI in the citation metadata.
+- Docs: the worked example also gives one interval over new runs and new test items (`components.runs_items_ci`), for the difference between two CPC18 networks, so that the example shows what an interval of the runs alone leaves out.
 
 ## [0.1.0](https://github.com/enheragu/tetera-py/releases/tag/v0.1.0) - 2026-12-08
 

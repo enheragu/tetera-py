@@ -67,6 +67,18 @@
       "relation": "references",
       "resource_type": "dataset",
       "scheme": "doi"
+    },
+    {
+      "identifier": "10.48550/arXiv.2612.38964",
+      "relation": "references",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.48550/arXiv.2612.38976",
+      "relation": "references",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
     }
   ]
 }

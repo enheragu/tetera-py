@@ -23,6 +23,7 @@ as Python packaging requires (`0.1.0a1` for the first alpha of 0.1.0).
 - Docs: the affiliations in the citation metadata are in Spanish, as both universities ask for in publications.
 - Docs: links to PyPI and to the DOI of the library in the README, and the DOI in the citation metadata.
 - Docs: the worked example also gives one interval over new runs and new test items (`components.runs_items_ci`), for the difference between two CPC18 networks, so that the example shows what an interval of the runs alone leaves out.
+- Docs: the two studies are cited by their arXiv preprints (arXiv:2612.38964 and arXiv:2612.38976) in the README, the notes of the test data, the docstrings, the citation metadata, and `.zenodo.json`; the README no longer says that their data deposits are still to be published.
 
 ## [0.1.0](https://github.com/enheragu/tetera-py/releases/tag/v0.1.0) - 2026-12-08
 

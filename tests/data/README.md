@@ -15,5 +15,5 @@ Small extracts of deposited per-run results, used by the regression tests to rep
 | `yolov8_runs.csv` | YOLOv8 runs of the four groups of the reporting tables of the MNIST study (KAIST day VTHS and HSVT, LLVIP VT and VTHS without equalization): precision, recall, mAP50 and mAP50-95 of the person class | `yolo_runs.csv` and `yolo_groups.csv` of the per-trial deposit of the MNIST study, version 1.0, <https://doi.org/10.5281/zenodo.23977922> | CC BY 4.0 |
 
 When using these data, cite the studies they come from:
-- Heredia-Aguado, Rujano, Ballesta, Valiente and Gil, *The Impact of Performance Variability on Neural Network Evaluation and its Implications for Model Design* (the MNIST study, which also covers YOLOv8 detectors);
-- Heredia-Aguado, Rujano, Valiente, Gil and Payá, *Training Variability as a Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice Prediction Benchmark* (the CPC18 study).
+- Heredia-Aguado, Rujano, Ballesta, Valiente and Gil, *The Impact of Performance Variability on Neural Network Evaluation and its Implications for Model Design*, [arXiv:2612.38964](https://doi.org/10.48550/arXiv.2612.38964) (the MNIST study, which also covers YOLOv8 detectors);
+- Heredia-Aguado, Rujano, Valiente, Gil and Payá, *Training Variability as a Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice Prediction Benchmark*, [arXiv:2612.38976](https://doi.org/10.48550/arXiv.2612.38976) (the CPC18 study).

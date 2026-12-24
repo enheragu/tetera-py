@@ -57,3 +57,40 @@ identifiers:
     value: 10.5281/zenodo.24971687
     description: "Version 0.1.0"
 repository-code: "https://github.com/enheragu/tetera-py"
+references:
+  - type: article
+    title: "The Impact of Performance Variability on Neural Network Evaluation and its Implications for Model Design"
+    authors:
+      - family-names: Heredia-Aguado
+        given-names: Enrique
+      - family-names: Rujano
+        given-names: Alejandro
+      - family-names: Ballesta
+        given-names: Mónica
+      - family-names: Valiente
+        given-names: David
+      - family-names: Gil
+        given-names: Arturo
+    year: 2026
+    status: preprint
+    doi: 10.48550/arXiv.2612.38964
+    url: "https://arxiv.org/abs/2612.38964"
+    notes: "Study whose methods the library implements."
+  - type: article
+    title: "Training Variability as a Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice Prediction Benchmark"
+    authors:
+      - family-names: Heredia-Aguado
+        given-names: Enrique
+      - family-names: Rujano
+        given-names: Alejandro
+      - family-names: Valiente
+        given-names: David
+      - family-names: Gil
+        given-names: Arturo
+      - family-names: Payá
+        given-names: Luis
+    year: 2026
+    status: preprint
+    doi: 10.48550/arXiv.2612.38976
+    url: "https://arxiv.org/abs/2612.38976"
+    notes: "Study whose methods the library implements."

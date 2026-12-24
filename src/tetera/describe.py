@@ -7,11 +7,11 @@ quantile of a distribution fitted to it, which uses every run instead of only th
 References
 ----------
 .. [1] Heredia-Aguado, E. et al. The Impact of Performance Variability on Neural Network
-   Evaluation and its Implications for Model Design. Manuscript submitted for publication (2026).
+   Evaluation and its Implications for Model Design. arXiv:2612.38964 (2026).
    The P90 of a fitted normal as the reference statistic.
 .. [2] Heredia-Aguado, E. et al. Training Variability as a Threat to Conclusion Validity: A
    Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice Prediction Benchmark.
-   Manuscript submitted for publication (2026). The P10 of a fitted lognormal for a zero-bounded
+   arXiv:2612.38976 (2026). The P10 of a fitted lognormal for a zero-bounded
    error, and its fit check.
 """
 

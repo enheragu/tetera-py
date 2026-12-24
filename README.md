@@ -32,12 +32,14 @@ The library implements, as one reusable toolkit, the methods of two studies. The
 which also covers YOLOv8 detectors, and the CPC18 study:
 
 > **The MNIST study.** Heredia-Aguado, E., Rujano, A., Ballesta, M., Valiente, D., & Gil, A. *The Impact of Performance
-> Variability on Neural Network Evaluation and its Implications for Model Design*. Manuscript
-> submitted for publication.
+> Variability on Neural Network Evaluation and its Implications for Model Design*. Preprint,
+> arXiv:2612.38964,
+> [doi.org/10.48550/arXiv.2612.38964](https://doi.org/10.48550/arXiv.2612.38964).
 
 > **The CPC18 study.** Heredia-Aguado, E., Rujano, A., Valiente, D., Gil, A., & Payá, L. *Training Variability as a
 > Threat to Conclusion Validity: A Variance-Aware Evaluation Methodology Illustrated on the CPC18 Choice
-> Prediction Benchmark*. Manuscript submitted for publication.
+> Prediction Benchmark*. Preprint, arXiv:2612.38976,
+> [doi.org/10.48550/arXiv.2612.38976](https://doi.org/10.48550/arXiv.2612.38976).
 
 - **Code of the studies:** [mnist-learning-playground](https://github.com/enheragu/mnist-learning-playground)
   ([doi.org/10.5281/zenodo.24003004](https://doi.org/10.5281/zenodo.24003004)) and
@@ -45,8 +47,8 @@ which also covers YOLOv8 detectors, and the CPC18 study:
   ([doi.org/10.5281/zenodo.24013058](https://doi.org/10.5281/zenodo.24013058)).
 - **Data deposits:** the results of every run of the two studies are archived in Zenodo at
   [doi.org/10.5281/zenodo.23977922](https://doi.org/10.5281/zenodo.23977922) and
-  [doi.org/10.5281/zenodo.23978015](https://doi.org/10.5281/zenodo.23978015), public once the articles are
-  published, under the CC BY 4.0 license.
+  [doi.org/10.5281/zenodo.23978015](https://doi.org/10.5281/zenodo.23978015),
+  under the CC BY 4.0 license.
 - **Regression tests:** small extracts of both deposits, in [tests/data](https://github.com/enheragu/tetera-py/blob/main/tests/data/README.md), let the tests
   reproduce the published tables of the two studies. The cross-checks give the same values as independent
   implementations in SciPy, statsmodels, pingouin and R.
